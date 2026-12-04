@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
@@ -16,19 +17,14 @@ public static class RateSessionEndpoint
             .WithSummary("Rate a completed session")
             .WithDescription("The student is identified by the X-Student-Id header.")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesErrors(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict)
-            .WithOpenApi(operation =>
-            {
-                operation.Parameters.First(p => p.Name == "X-Student-Id").Description = "Id of the student making the request (no auth yet).";
-                return operation;
-            });
+            .ProducesErrors(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict);
         return group;
     }
 
     private static async Task<IResult> HandleAsync(
         Guid tutorId,
         Guid sessionId,
-        [FromHeader(Name = "X-Student-Id")] Guid studentId,
+        [FromHeader(Name = "X-Student-Id"), Description("Id of the student making the request (no auth yet).")] Guid studentId,
         [FromBody] RateSessionRequest request,
         [FromServices] ICommandHandler<RateSessionCommand, Result> handler,
         CancellationToken cancellationToken)

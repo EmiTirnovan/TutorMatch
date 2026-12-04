@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -18,17 +19,12 @@ public static class BookSessionEndpoint
             .WithSummary("Book a tutoring session")
             .WithDescription("Books a session for the student identified by the X-Student-Id header. Online sessions get a generated Google Meet link; physical sessions require LocationName, Latitude and Longitude. Returns 500 (Session.MeetingLinkFailed) when the meeting link cannot be created.")
             .Produces<BookSessionResponse>(StatusCodes.Status201Created)
-            .ProducesErrors(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status500InternalServerError)
-            .WithOpenApi(operation =>
-            {
-                operation.Parameters.First(p => p.Name == "X-Student-Id").Description = "Id of the student making the request (no auth yet).";
-                return operation;
-            });
+            .ProducesErrors(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict, StatusCodes.Status500InternalServerError);
         return group;
     }
 
     private static async Task<IResult> HandleAsync(
-        [FromHeader(Name = "X-Student-Id")] Guid studentId,
+        [FromHeader(Name = "X-Student-Id"), Description("Id of the student making the request (no auth yet).")] Guid studentId,
         BookSessionRequest request,
         ICommandHandler<BookSessionCommand, Result<BookSessionResponse>> handler,
         CancellationToken cancellationToken)

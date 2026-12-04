@@ -7,406 +7,403 @@ using TutorMatch.Api.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace TutorMatch.Api.Infrastructure.Persistence.Migrations
+namespace TutorMatch.Api.Infrastructure.Persistence.Migrations;
+
+[DbContext(typeof(TutorMatchDbContext))]
+partial class TutorMatchDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(TutorMatchDbContext))]
-    partial class TutorMatchDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261204123641_SyncModelSnapshot";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "8.0.8");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Sessions.Session", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Sessions.Session", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
 
-                    b.Property<double?>("Latitude")
-                        .HasColumnType("REAL");
+                b.Property<double?>("Latitude")
+                    .HasColumnType("REAL");
 
-                    b.Property<string>("LocationName")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("LocationName")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<double?>("Longitude")
-                        .HasColumnType("REAL");
+                b.Property<double?>("Longitude")
+                    .HasColumnType("REAL");
 
-                    b.Property<string>("MeetingLink")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                b.Property<string>("MeetingLink")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("TEXT");
 
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("TEXT");
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Subject")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Subject")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<Guid>("TutorId")
-                        .HasColumnType("TEXT");
+                b.Property<Guid>("TutorId")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("INTEGER");
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("INTEGER");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("StudentId");
+                b.HasIndex("StudentId");
 
-                    b.HasIndex("TutorId");
+                b.HasIndex("TutorId");
 
-                    b.ToTable("Sessions", (string)null);
-                });
+                b.ToTable("Sessions");
+            });
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Students.Student", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Students.Student", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.ToTable("Students", (string)null);
-                });
+                b.ToTable("Students");
+            });
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Rating", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Rating", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT");
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Feedback")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("Score")
-                        .HasColumnType("INTEGER");
+                b.Property<int>("Score")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("TEXT");
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("TEXT");
 
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("TEXT");
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("TEXT");
 
-                    b.Property<Guid>("TutorId")
-                        .HasColumnType("TEXT");
+                b.Property<Guid>("TutorId")
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("SessionId")
-                        .IsUnique();
+                b.HasIndex("SessionId");
 
-                    b.HasIndex("StudentId");
+                b.HasIndex("StudentId");
 
-                    b.HasIndex("TutorId");
+                b.HasIndex("TutorId");
 
-                    b.ToTable("Ratings", (string)null);
-                });
+                b.ToTable("Ratings");
+            });
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Subject", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Subject", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+                b.Property<DateTime>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT")
+                    .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT")
-                        .UseCollation("NOCASE");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
 
-                    b.Property<int>("UsageCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasDefaultValue(0);
+                b.Property<int>("UsageCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(0);
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
+                b.HasIndex("Name")
+                    .IsUnique();
 
-                    b.ToTable("Subjects", (string)null);
-                });
+                b.ToTable("Subjects");
+            });
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Tutor", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Tutor", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Bio")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Bio")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<decimal>("HourlyRate")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("TEXT");
+                b.Property<decimal>("HourlyRate")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.ToTable("Tutors", (string)null);
-                });
+                b.ToTable("Tutors");
+            });
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorEmbedding", b =>
-                {
-                    b.Property<Guid>("TutorId")
-                        .HasColumnType("TEXT");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorEmbedding", b =>
+            {
+                b.Property<Guid>("TutorId")
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT");
+                b.Property<byte[]>("Embedding")
+                    .IsRequired()
+                    .HasColumnType("BLOB");
 
-                    b.Property<string>("EmbeddingVector")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("ModelName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                b.HasKey("TutorId");
 
-                    b.Property<int>("VectorDimension")
-                        .HasColumnType("INTEGER");
+                b.ToTable("TutorEmbeddings");
+            });
 
-                    b.HasKey("TutorId");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorSubject", b =>
+            {
+                b.Property<Guid>("TutorId")
+                    .HasColumnType("TEXT");
 
-                    b.ToTable("TutorEmbeddings", (string)null);
-                });
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("TEXT");
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorSubject", b =>
-                {
-                    b.Property<Guid>("TutorId")
-                        .HasColumnType("TEXT");
+                b.HasKey("TutorId", "SubjectId");
 
-                    b.Property<Guid>("SubjectId")
-                        .HasColumnType("TEXT");
+                b.HasIndex("SubjectId");
 
-                    b.HasKey("TutorId", "SubjectId");
+                b.ToTable("TutorSubjects");
+            });
 
-                    b.HasIndex("SubjectId");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Users.User", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
 
-                    b.ToTable("TutorSubjects", (string)null);
-                });
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Users.User", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT");
+                b.Property<string>("FullName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("GoogleId")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("FullName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("PasswordHash")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("GoogleId")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PasswordHash")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                b.HasKey("Id");
 
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                b.HasIndex("Email")
+                    .IsUnique();
 
-                    b.HasKey("Id");
+                b.HasIndex("GoogleId");
 
-                    b.HasIndex("Email")
-                        .IsUnique();
+                b.ToTable("Users");
+            });
 
-                    b.HasIndex("GoogleId");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Sessions.Session", b =>
+            {
+                b.HasOne("TutorMatch.Api.Domain.Students.Student", null)
+                    .WithMany("Sessions")
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-                    b.ToTable("Users", (string)null);
-                });
+                b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", null)
+                    .WithMany()
+                    .HasForeignKey("TutorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Sessions.Session", b =>
-                {
-                    b.HasOne("TutorMatch.Api.Domain.Students.Student", null)
-                        .WithMany("Sessions")
-                        .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                b.OwnsOne("TutorMatch.Api.Domain.Common.DateRange", "Interval", b1 =>
+                    {
+                        b1.Property<Guid>("SessionId")
+                            .HasColumnType("TEXT");
 
-                    b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", null)
-                        .WithMany()
-                        .HasForeignKey("TutorId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        b1.Property<DateTime>("End")
+                            .HasColumnType("TEXT")
+                            .HasColumnName("EndTime");
 
-                    b.OwnsOne("TutorMatch.Api.Domain.Common.DateRange", "Interval", b1 =>
-                        {
-                            b1.Property<Guid>("SessionId")
-                                .HasColumnType("TEXT");
+                        b1.Property<DateTime>("Start")
+                            .HasColumnType("TEXT")
+                            .HasColumnName("StartTime");
 
-                            b1.Property<DateTime>("End")
-                                .HasColumnType("TEXT");
+                        b1.HasKey("SessionId");
 
-                            b1.Property<DateTime>("Start")
-                                .HasColumnType("TEXT");
+                        b1.ToTable("Sessions");
 
-                            b1.HasKey("SessionId");
+                        b1.WithOwner()
+                            .HasForeignKey("SessionId");
+                    });
 
-                            b1.ToTable("Sessions");
+                b.Navigation("Interval")
+                    .IsRequired();
+            });
 
-                            b1.WithOwner()
-                                .HasForeignKey("SessionId");
-                        });
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Rating", b =>
+            {
+                b.HasOne("TutorMatch.Api.Domain.Sessions.Session", null)
+                    .WithMany()
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-                    b.Navigation("Interval")
-                        .IsRequired();
-                });
+                b.HasOne("TutorMatch.Api.Domain.Students.Student", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Rating", b =>
-                {
-                    b.HasOne("TutorMatch.Api.Domain.Sessions.Session", null)
-                        .WithOne()
-                        .HasForeignKey("TutorMatch.Api.Domain.Tutors.Rating", "SessionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", null)
+                    .WithMany()
+                    .HasForeignKey("TutorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
 
-                    b.HasOne("TutorMatch.Api.Domain.Students.Student", null)
-                        .WithMany()
-                        .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Tutor", b =>
+            {
+                b.OwnsMany("TutorMatch.Api.Domain.Common.DateRange", "Availability", b1 =>
+                    {
+                        b1.Property<Guid>("Id")
+                            .ValueGeneratedOnAdd()
+                            .HasColumnType("TEXT");
 
-                    b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", null)
-                        .WithMany()
-                        .HasForeignKey("TutorId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
+                        b1.Property<DateTime>("End")
+                            .HasColumnType("TEXT");
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Tutor", b =>
-                {
-                    b.OwnsMany("TutorMatch.Api.Domain.Common.DateRange", "Availability", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("TEXT");
+                        b1.Property<DateTime>("Start")
+                            .HasColumnType("TEXT");
 
-                            b1.Property<DateTime>("End")
-                                .HasColumnType("TEXT");
+                        b1.Property<Guid>("TutorId")
+                            .HasColumnType("TEXT");
 
-                            b1.Property<DateTime>("Start")
-                                .HasColumnType("TEXT");
+                        b1.HasKey("Id");
 
-                            b1.Property<Guid>("TutorId")
-                                .HasColumnType("TEXT");
+                        b1.HasIndex("TutorId");
 
-                            b1.HasKey("Id");
+                        b1.ToTable("TutorAvailabilities");
 
-                            b1.HasIndex("TutorId");
+                        b1.WithOwner()
+                            .HasForeignKey("TutorId");
+                    });
 
-                            b1.ToTable("TutorAvailabilities", (string)null);
+                b.Navigation("Availability");
+            });
 
-                            b1.WithOwner()
-                                .HasForeignKey("TutorId");
-                        });
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorEmbedding", b =>
+            {
+                b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", "Tutor")
+                    .WithOne("Embedding")
+                    .HasForeignKey("TutorMatch.Api.Domain.Tutors.TutorEmbedding", "TutorId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("Availability");
-                });
+                b.Navigation("Tutor");
+            });
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorEmbedding", b =>
-                {
-                    b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", "Tutor")
-                        .WithOne("Embedding")
-                        .HasForeignKey("TutorMatch.Api.Domain.Tutors.TutorEmbedding", "TutorId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorSubject", b =>
+            {
+                b.HasOne("TutorMatch.Api.Domain.Tutors.Subject", "Subject")
+                    .WithMany("TutorSubjects")
+                    .HasForeignKey("SubjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("Tutor");
-                });
+                b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", "Tutor")
+                    .WithMany("TutorSubjects")
+                    .HasForeignKey("TutorId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.TutorSubject", b =>
-                {
-                    b.HasOne("TutorMatch.Api.Domain.Tutors.Subject", "Subject")
-                        .WithMany("TutorSubjects")
-                        .HasForeignKey("SubjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("Subject");
 
-                    b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", "Tutor")
-                        .WithMany("TutorSubjects")
-                        .HasForeignKey("TutorId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.Navigation("Tutor");
+            });
 
-                    b.Navigation("Subject");
+        modelBuilder.Entity("TutorMatch.Api.Domain.Students.Student", b =>
+            {
+                b.Navigation("Sessions");
+            });
 
-                    b.Navigation("Tutor");
-                });
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Subject", b =>
+            {
+                b.Navigation("TutorSubjects");
+            });
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Students.Student", b =>
-                {
-                    b.Navigation("Sessions");
-                });
+        modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Tutor", b =>
+            {
+                b.Navigation("Embedding");
 
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Subject", b =>
-                {
-                    b.Navigation("TutorSubjects");
-                });
-
-            modelBuilder.Entity("TutorMatch.Api.Domain.Tutors.Tutor", b =>
-                {
-                    b.Navigation("Embedding");
-
-                    b.Navigation("TutorSubjects");
-                });
+                b.Navigation("TutorSubjects");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

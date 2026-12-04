@@ -95,7 +95,7 @@ dotnet test --filter "FullyQualifiedName~SemanticSearchLiveBenchmarkTests" --log
 
 Variabile opționale: `OLLAMA_BASE_URL` (implicit `http://localhost:11434`), `TUTORMATCH_EVAL_MODELS`
 (implicit `bge-m3,nomic-embed-text`), `TUTORMATCH_EVAL_OUTPUT` (implicit `docs/ai-evaluation-live-results.md`).
-Dacă pe mașină există doar runtime-ul .NET 10 (proiectul țintește net8.0), adaugă `$env:DOTNET_ROLL_FORWARD = "Major"`.
+Proiectul țintește net11.0, deci e nevoie de SDK-ul .NET 11.
 
 Benchmark-ul face un apel de încălzire per model, cu timeout de 120 s, ca încărcarea la rece a modelului să nu
 fie numărată drept fallback. Indexarea folosește același timeout. Interogările păstrează bugetul de producție de
