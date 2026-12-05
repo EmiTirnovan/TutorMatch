@@ -194,6 +194,27 @@ public class ResultTests
     }
 
     [Fact]
+    public void Given_unavailableFactory_When_creatingError_Then_returnExpectedErrorProperties()
+    {
+        var error = Error.Unavailable("down", "service down");
+
+        error.Code.Should().Be("down");
+        error.Description.Should().Be("service down");
+        error.Type.Should().Be(ErrorType.Unavailable);
+    }
+
+    [Fact]
+    public void Given_unavailableFailure_When_convertingToHttpResult_Then_returns503()
+    {
+        var result = Result<string>.Failure(Error.Unavailable("down", "service down"));
+
+        var httpResult = result.ToHttpResult();
+
+        httpResult.Should().BeAssignableTo<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>()
+            .Which.StatusCode.Should().Be(503);
+    }
+
+    [Fact]
     public void Given_errorNone_When_accessingProperties_Then_valuesAreEmptyAndFailureType()
     {
         Error.None.Code.Should().BeEmpty();

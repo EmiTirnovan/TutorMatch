@@ -1,10 +1,15 @@
+﻿using System.ClientModel;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using OpenAI;
 using TutorMatch.Api.Common.Cqrs;
 using TutorMatch.Api.Common.Results;
 using TutorMatch.Api.Features.Auth;
 using TutorMatch.Api.Features.Auth.Google;
 using TutorMatch.Api.Features.Auth.Login;
 using TutorMatch.Api.Features.Auth.Register;
+using TutorMatch.Api.Features.Chat;
 using TutorMatch.Api.Features.SemanticSearch;
 using TutorMatch.Api.Features.SemanticSearch.Notifications;
 using TutorMatch.Api.Features.SemanticSearch.Services;
@@ -76,6 +81,27 @@ public static class DependencyInjection
         services.AddScoped<ISearchTutorsFallback, DefaultSearchTutorsFallback>();
         services.AddScoped<TutorSavedNotificationHandler>();
         services.AddScoped<IQueryHandler<SemanticSearchQuery, Result<SemanticSearchResponse>>, SemanticSearchQueryHandler>();
+
+        // Tutor chat: OpenAI-compatible client so Ollama and Azure OpenAI differ only in configuration.
+        services.AddOptions<TutorChatOptions>()
+            .BindConfiguration(TutorChatOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddChatClient(sp =>
+            {
+                var chatOptions = sp.GetRequiredService<IOptions<TutorChatOptions>>().Value;
+                return new OpenAIClient(
+                        new ApiKeyCredential(chatOptions.ApiKey),
+                        new OpenAIClientOptions
+                        {
+                            Endpoint = new Uri(chatOptions.BaseUrl),
+                            NetworkTimeout = TimeSpan.FromSeconds(chatOptions.TimeoutSeconds)
+                        })
+                    .GetChatClient(chatOptions.Model)
+                    .AsIChatClient();
+            })
+            .UseFunctionInvocation(configure: client => client.MaximumIterationsPerRequest = 3);
+        services.AddScoped<IQueryHandler<TutorChatQuery, Result<TutorChatResponse>>, TutorChatQueryHandler>();
 
         // Discovery CQRS Handlers
         services.AddScoped<IQueryHandler<SearchTutorsQuery, Result<SearchTutorsResponse>>, SearchTutorsQueryHandler>();

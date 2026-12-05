@@ -16,6 +16,7 @@ using TutorMatch.Api.Domain.Tutors;
 using TutorMatch.Api.Domain.Users;
 using TutorMatch.Api.Features;
 using TutorMatch.Api.Features.Auth;
+using TutorMatch.Api.Features.Chat;
 using TutorMatch.Api.Features.Discovery;
 using TutorMatch.Api.Features.SemanticSearch;
 using TutorMatch.Api.Features.SemanticSearch.Notifications;
@@ -140,6 +141,7 @@ public class Program
         builder.Services.AddCqrs();
         builder.Services.AddMeetingService(builder.Configuration);
         builder.Services.AddSemanticSearchRateLimiting();
+        builder.Services.AddTutorChatRateLimiting();
 
         var app = builder.Build();
 
@@ -192,7 +194,8 @@ public class Program
         app.MapSessionEndpoints();
         app.MapDiscoveryEndpoints();
         app.MapSubjectsEndpoints();
-        app.MapStudentsEndpoints();    
+        app.MapStudentsEndpoints();
+        app.MapTutorChatEndpoints();    
 
         // Migrate SQLite database and seed initial demo tutor inside a scoped container
         using (var scope = app.Services.CreateScope())
