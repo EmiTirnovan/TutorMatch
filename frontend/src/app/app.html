@@ -26,6 +26,7 @@
       <a routerLink="/tutors/search" routerLinkActive="active" class="nav-item">
         Discover tutors
       </a>
+      <a routerLink="/assistant" routerLinkActive="active" class="nav-item"> AI Assistant </a>
       <a routerLink="/sessions" routerLinkActive="active" class="nav-item"> My Sessions </a>
       @if (isAuthenticated() && userRole() === 'tutor') {
         <a

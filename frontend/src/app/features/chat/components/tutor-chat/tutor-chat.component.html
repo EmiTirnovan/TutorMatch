@@ -1,0 +1,90 @@
+<section class="container chat-page">
+  <header class="chat-header">
+    <div>
+      <span class="badge badge-primary">AI</span>
+      <h1>Tutor assistant</h1>
+      <p class="text-muted">Spune-i asistentului ce te încurcă, iar el îți recomandă tutorii potriviți.</p>
+    </div>
+    @if (entries().length) {
+      <button type="button" class="btn btn-secondary" (click)="reset()" [disabled]="sending()">
+        New conversation
+      </button>
+    }
+  </header>
+
+  <div class="card chat-card">
+    <div #messageLog class="message-log" role="log" aria-live="polite" aria-label="Conversation">
+      <div class="message message-assistant">
+        <!-- Kept on one line: .bubble uses pre-wrap, so template indentation would show. -->
+        <div class="bubble">Salut! Cu ce materie ai nevoie de ajutor și la ce nivel ești (de exemplu clasa a 10-a sau anul 2 de facultate)?</div>
+      </div>
+
+      @for (entry of entries(); track $index) {
+        <div class="message" [class.message-user]="entry.role === 'user'" [class.message-assistant]="entry.role === 'assistant'">
+          @if (entry.role === 'assistant') {
+            <div class="bubble" [innerHTML]="formatAssistantText(entry.content)"></div>
+          } @else {
+            <div class="bubble">{{ entry.content }}</div>
+          }
+        </div>
+      }
+
+      @if (sending()) {
+        <div class="message message-assistant">
+          <div class="bubble typing" aria-label="Asistentul scrie">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (!entries().length) {
+      <app-prompt-chips class="starter-chips" [prompts]="starterPrompts" [disabled]="sending()" (promptSelected)="send($event)" />
+    }
+
+    @if (currentSuggestions().length) {
+      <section class="suggestions" aria-label="Tutori recomandați" aria-live="polite">
+        <h2 class="suggestions-title">Tutori recomandați</h2>
+        <div class="suggestions-row">
+          @for (tutor of currentSuggestions(); track tutor.tutorId) {
+            <a class="suggestion" [routerLink]="['/tutors', tutor.tutorId]">
+              <span class="suggestion-avatar" aria-hidden="true">{{ initials(tutor.name) }}</span>
+              <span class="suggestion-info">
+                <strong class="suggestion-name">{{ tutor.name }}</strong>
+                <span class="suggestion-meta">{{ tutor.hourlyRate }} RON / oră @if (tutor.subjects.length) { · {{ tutor.subjects.join(', ') }} }</span>
+              </span>
+              <span class="suggestion-cta" aria-hidden="true">Profil →</span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+    @if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+
+    @if (conversationFull()) {
+      <div class="alert alert-warning" role="status">
+        Conversația a ajuns la limita de mesaje. Începe una nouă ca să continui.
+      </div>
+    }
+
+    <form class="composer" (ngSubmit)="send()">
+      <label for="chat-input" class="visually-hidden">Message</label>
+      <textarea
+        id="chat-input"
+        class="form-control"
+        rows="2"
+        placeholder="Scrie un mesaj… (Enter trimite, Shift+Enter rând nou)"
+        [maxlength]="maxMessageLength"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event)"
+        name="draft"
+        [disabled]="conversationFull()"
+        (keydown)="onKeydown($event)"
+      ></textarea>
+      <button type="submit" class="btn btn-accent" [disabled]="!canSend()">Send</button>
+    </form>
+  </div>
+</section>

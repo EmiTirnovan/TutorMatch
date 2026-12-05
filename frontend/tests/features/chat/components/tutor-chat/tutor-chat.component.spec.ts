@@ -1,0 +1,213 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import {
+  CHAT_ERROR_MESSAGES,
+  CHAT_STARTER_PROMPTS,
+  TutorChatComponent,
+  formatAssistantText
+} from '../../../../../src/app/features/chat/components/tutor-chat/tutor-chat.component';
+import { TutorChatService } from '../../../../../src/app/core/services/tutor-chat.service';
+import {
+  ChatMessageDto,
+  MAX_CHAT_MESSAGES,
+  TutorChatResponseDto
+} from '../../../../../src/app/core/models/tutor-chat.models';
+
+describe('TutorChatComponent', () => {
+  let fixture: ComponentFixture<TutorChatComponent>;
+  let component: TutorChatComponent;
+  let sendSpy: ReturnType<typeof vi.fn<(messages: ChatMessageDto[]) => Observable<TutorChatResponseDto>>>;
+
+  const reply = (text: string, tutors: TutorChatResponseDto['suggestedTutors'] = []): TutorChatResponseDto => ({
+    reply: text,
+    suggestedTutors: tutors
+  });
+
+  beforeEach(() => {
+    sendSpy = vi.fn<(messages: ChatMessageDto[]) => Observable<TutorChatResponseDto>>();
+    TestBed.configureTestingModule({
+      imports: [TutorChatComponent],
+      providers: [provideRouter([]), { provide: TutorChatService, useValue: { send: sendSpy } }]
+    });
+    fixture = TestBed.createComponent(TutorChatComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const userBubbles = (): string[] =>
+    Array.from(element().querySelectorAll('.message-user .bubble')).map((b) => b.textContent!.trim());
+  const assistantBubbles = (): string[] =>
+    Array.from(element().querySelectorAll('.message-assistant .bubble')).map((b) => b.textContent!.trim());
+
+  const suggestionCards = (): HTMLElement[] =>
+    Array.from(element().querySelectorAll<HTMLElement>('.suggestions .suggestion'));
+
+  const type = (text: string): void => {
+    component.draft.set(text);
+    fixture.detectChanges();
+  };
+
+  it('Given_NewPage_When_Rendered_Then_ShowsGreetingAndStarterPromptsWithSendDisabled', () => {
+    expect(assistantBubbles()[0]).toContain('Cu ce materie ai nevoie de ajutor');
+    expect(element().querySelectorAll('.chip').length).toBe(CHAT_STARTER_PROMPTS.length);
+    expect(element().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+  });
+
+  it('Given_Message_When_Sent_Then_PostsHistoryWithoutGreetingAndRendersReplyAndTutorCards', () => {
+    sendSpy.mockReturnValue(
+      of(reply('Îți recomand pe **Andrei Pavel**.', [
+        { tutorId: 't-1', name: 'Andrei Pavel', hourlyRate: 120, subjects: ['Algoritmi'] }
+      ]))
+    );
+    type('  Algoritmi, anul 1  ');
+
+    component.send();
+    fixture.detectChanges();
+
+    expect(sendSpy).toHaveBeenCalledWith([{ role: 'user', content: 'Algoritmi, anul 1' }]);
+    expect(userBubbles()).toEqual(['Algoritmi, anul 1']);
+    expect(element().querySelector('.bubble strong')?.textContent).toBe('Andrei Pavel');
+    const cards = suggestionCards();
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('120 RON');
+    expect(cards[0].getAttribute('href')).toBe('/tutors/t-1');
+    expect(element().querySelector('.message-log .suggestion')).toBeNull();
+    expect(component.draft()).toBe('');
+    expect(element().querySelector('.chip')).toBeNull();
+  });
+
+  it('Given_StudentAsksForAnotherTutor_When_NewSuggestionArrives_Then_PanelShowsOnlyTheNewTutor', () => {
+    sendSpy
+      .mockReturnValueOnce(of(reply('**Ioana Marin**, 90 lei.', [
+        { tutorId: 't-1', name: 'Ioana Marin', hourlyRate: 90, subjects: ['Matematică'] }
+      ])))
+      .mockReturnValueOnce(of(reply('Ok, ce nivel ai zis?')))
+      .mockReturnValueOnce(of(reply('**Cristina Pop**, 70 lei.', [
+        { tutorId: 't-2', name: 'Cristina Pop', hourlyRate: 70, subjects: ['Matematică'] }
+      ])));
+
+    component.send('Mate, clasa a 11-a');
+    component.send('Vreau alt tutor');
+    fixture.detectChanges();
+    expect(suggestionCards().map((c) => c.querySelector('.suggestion-name')!.textContent)).toEqual(['Ioana Marin']);
+
+    component.send('Clasa a 11-a');
+    fixture.detectChanges();
+    expect(suggestionCards().map((c) => c.querySelector('.suggestion-name')!.textContent)).toEqual(['Cristina Pop']);
+
+    component.reset();
+    fixture.detectChanges();
+    expect(element().querySelector('.suggestions')).toBeNull();
+  });
+
+  it('Given_PreviousTurns_When_SendingAgain_Then_PostsTheWholeConversation', () => {
+    sendSpy.mockReturnValueOnce(of(reply('Ce nivel?'))).mockReturnValueOnce(of(reply('Gata.')));
+
+    component.send('Mate');
+    component.send('Clasa a 11-a');
+
+    expect(sendSpy).toHaveBeenLastCalledWith([
+      { role: 'user', content: 'Mate' },
+      { role: 'assistant', content: 'Ce nivel?' },
+      { role: 'user', content: 'Clasa a 11-a' }
+    ]);
+  });
+
+  it('Given_PendingReply_When_Waiting_Then_ShowsTypingIndicatorAndBlocksSecondSend', () => {
+    const pending = new Subject<TutorChatResponseDto>();
+    sendSpy.mockReturnValue(pending);
+
+    component.send('Salut');
+    type('încă un mesaj');
+
+    expect(element().querySelector('.typing')).not.toBeNull();
+    expect(component.canSend()).toBe(false);
+    component.send();
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+
+    pending.next(reply('Bună!'));
+    fixture.detectChanges();
+    expect(element().querySelector('.typing')).toBeNull();
+  });
+
+  it('Given_StarterPrompt_When_Clicked_Then_SendsIt', () => {
+    sendSpy.mockReturnValue(of(reply('Sigur.')));
+
+    element().querySelector<HTMLButtonElement>('.chip')!.click();
+
+    expect(sendSpy).toHaveBeenCalledWith([{ role: 'user', content: CHAT_STARTER_PROMPTS[0] }]);
+  });
+
+  it('Given_ServiceUnavailable_When_Sending_Then_ShowsServerMessageAndRestoresDraft', () => {
+    sendSpy.mockReturnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 503,
+        error: { code: 'Chat.Unavailable', description: 'Asistentul nu este disponibil momentan.' }
+      }))
+    );
+
+    component.send('Salut');
+    fixture.detectChanges();
+
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain('Asistentul nu este disponibil momentan.');
+    expect(userBubbles()).toEqual([]);
+    expect(component.draft()).toBe('Salut');
+  });
+
+  it.each([
+    [new HttpErrorResponse({ status: 429 }), CHAT_ERROR_MESSAGES.rateLimited],
+    [new HttpErrorResponse({ status: 0 }), CHAT_ERROR_MESSAGES.generic],
+    [new Error('boom'), CHAT_ERROR_MESSAGES.generic]
+  ])('Given_Failure_%#_When_Sending_Then_ShowsFriendlyMessage', (failure, expected) => {
+    sendSpy.mockReturnValue(throwError(() => failure));
+
+    component.send('Salut');
+
+    expect(component.error()).toBe(expected);
+  });
+
+  it('Given_EnterKey_When_Pressed_Then_SendsButShiftEnterDoesNot', () => {
+    sendSpy.mockReturnValue(of(reply('Ok')));
+    type('Salut');
+    const textarea = element().querySelector('textarea')!;
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true }));
+    expect(sendSpy).not.toHaveBeenCalled();
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given_ConversationAtLimit_When_Rendered_Then_DisablesInputUntilReset', () => {
+    sendSpy.mockReturnValue(of(reply('Ok')));
+    for (let i = 0; i < MAX_CHAT_MESSAGES / 2; i++) {
+      component.send(`mesaj ${i}`);
+    }
+    fixture.detectChanges();
+
+    expect(component.conversationFull()).toBe(true);
+    expect(element().querySelector('[role="status"]')?.textContent).toContain('limita de mesaje');
+    component.send('încă unul');
+    expect(sendSpy).toHaveBeenCalledTimes(MAX_CHAT_MESSAGES / 2);
+
+    component.reset();
+    fixture.detectChanges();
+    expect(component.entries()).toEqual([]);
+    expect(component.conversationFull()).toBe(false);
+  });
+});
+
+describe('formatAssistantText', () => {
+  it('Given_BoldMarkdown_When_Formatting_Then_RendersStrong', () => {
+    expect(formatAssistantText('Alege **Ioana Marin** – 90 lei')).toBe('Alege <strong>Ioana Marin</strong> – 90 lei');
+  });
+
+  it('Given_HtmlInReply_When_Formatting_Then_EscapesIt', () => {
+    expect(formatAssistantText('<img src=x onerror=alert(1)> **ok**')).toBe(
+      '&lt;img src=x onerror=alert(1)&gt; <strong>ok</strong>'
+    );
+  });
+});

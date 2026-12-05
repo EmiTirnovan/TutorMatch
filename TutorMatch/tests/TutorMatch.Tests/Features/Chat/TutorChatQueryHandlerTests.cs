@@ -28,8 +28,8 @@ public class TutorChatQueryHandlerTests
     private static TutorChatQuery Conversation(params (string Role, string Content)[] messages) =>
         new(messages.Select(m => new TutorChatMessage(m.Role, m.Content)).ToList());
 
-    private static SemanticSearchResultItem Tutor(Guid id, string name, string bio = "Bio scurt.") =>
-        new(id, name, bio, 80m, 0.9f, ["Matematică"]);
+    private static SemanticSearchResultItem Tutor(Guid id, string name, string bio = "Bio scurt.", decimal hourlyRate = 80m) =>
+        new(id, name, bio, hourlyRate, 0.9f, ["Matematică"]);
 
     public static TheoryData<TutorChatQuery, string> InvalidConversations => new()
     {
@@ -69,6 +69,69 @@ public class TutorChatQueryHandlerTests
         result.Value.Reply.Should().Be("Pentru ce clasă ai nevoie de ajutor?");
         result.Value.SuggestedTutors.Should().BeEmpty();
         _search.ReceivedQueries.Should().BeEmpty();
+        _chatClient.ReceivedMessages.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task Given_ModelRecommendsWithoutSearching_When_Handling_Then_RetriesOnceWithSearchRequired()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop")];
+        _chatClient
+            .Replies("Poți încerca **Andrei Inventat**, 80 lei/oră.")
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "alt tutor de mate" })
+            .Replies("Poți încerca **Ana Pop**, 80 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "Vreau alt tutor")));
+
+        // Assert
+        result.Value.Reply.Should().Be("Poți încerca **Ana Pop**, 80 lei/oră.");
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(MathTutorId);
+        _chatClient.ReceivedOptions[1]!.ToolMode.Should().BeOfType<RequiredChatToolMode>()
+            .Which.RequiredFunctionName.Should().Be(TutorChatQueryHandler.SearchToolName);
+        _chatClient.ReceivedMessages[1].Should().NotContain(m => m.Text.Contains("Andrei Inventat"));
+        _chatClient.ReceivedMessages[1][^1].Text.Should().Be(TutorChatQueryHandler.SearchRequiredReminder);
+    }
+
+    [Fact]
+    public async Task Given_TutorNamedInEarlierReply_When_SearchToolRuns_Then_ResultMarksItAlreadySuggested()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop"), Tutor(PhysicsTutorId, "Dan Ene")];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "alt tutor" })
+            .Replies("Poți încerca Dan Ene.");
+
+        // Act
+        await CreateHandler().HandleAsync(Conversation(
+            ("user", "mate"), ("assistant", "Îți recomand pe **Ana Pop**."), ("user", "Vreau altul")));
+
+        // Assert
+        var toolResult = System.Text.Json.JsonDocument.Parse(_chatClient.ReceivedMessages[1]
+            .SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single().Result!.ToString()!);
+        toolResult.RootElement.EnumerateArray()
+            .Select(t => (t.GetProperty("name").GetString(), t.GetProperty("alreadySuggested").GetBoolean()))
+            .Should().Equal(("Ana Pop", true), ("Dan Ene", false));
+    }
+
+    [Fact]
+    public async Task Given_Budget_When_SearchToolRuns_Then_OnlyTutorsWithinBudgetReachModelAndCards()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop", hourlyRate: 90m), Tutor(PhysicsTutorId, "Dan Ene", hourlyRate: 50m)];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "mate", ["maxHourlyRate"] = 60 })
+            .Replies("Ana Pop sau Dan Ene, 50 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "Ceva mai ieftin de 60 de lei")));
+
+        // Assert
+        result.Value.SuggestedTutors.Select(t => t.Name).Should().Equal("Dan Ene");
+        var toolResult = _chatClient.ReceivedMessages[1]
+            .SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single().Result!.ToString();
+        toolResult.Should().Contain("Dan Ene").And.NotContain("Ana Pop");
     }
 
     [Fact]
