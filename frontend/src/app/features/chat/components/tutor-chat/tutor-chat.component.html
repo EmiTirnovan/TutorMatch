@@ -6,9 +6,16 @@
       <p class="text-muted">Spune-i asistentului ce te încurcă, iar el îți recomandă tutorii potriviți.</p>
     </div>
     @if (entries().length) {
-      <button type="button" class="btn btn-secondary" (click)="reset()" [disabled]="sending()">
-        New conversation
-      </button>
+      <div class="header-actions">
+        @if (allSuggestions().length) {
+          <button type="button" class="btn btn-secondary" aria-haspopup="dialog" (click)="suggestionsOpen.set(true)">
+            Tutori recomandați ({{ allSuggestions().length }})
+          </button>
+        }
+        <button type="button" class="btn btn-secondary" (click)="reset()" [disabled]="sending()">
+          New conversation
+        </button>
+      </div>
     }
   </header>
 
@@ -23,6 +30,13 @@
         <div class="message" [class.message-user]="entry.role === 'user'" [class.message-assistant]="entry.role === 'assistant'">
           @if (entry.role === 'assistant') {
             <div class="bubble" [innerHTML]="formatAssistantText(entry.content)"></div>
+            @if (entry.tutors.length) {
+              <div class="message-tutors" aria-label="Tutori recomandați">
+                @for (tutor of entry.tutors; track tutor.tutorId) {
+                  <app-suggested-tutor-card [tutor]="tutor" />
+                }
+              </div>
+            }
           } @else {
             <div class="bubble">{{ entry.content }}</div>
           }
@@ -40,24 +54,6 @@
 
     @if (!entries().length) {
       <app-prompt-chips class="starter-chips" [prompts]="starterPrompts" [disabled]="sending()" (promptSelected)="send($event)" />
-    }
-
-    @if (currentSuggestions().length) {
-      <section class="suggestions" aria-label="Tutori recomandați" aria-live="polite">
-        <h2 class="suggestions-title">Tutori recomandați</h2>
-        <div class="suggestions-row">
-          @for (tutor of currentSuggestions(); track tutor.tutorId) {
-            <a class="suggestion" [routerLink]="['/tutors', tutor.tutorId]">
-              <span class="suggestion-avatar" aria-hidden="true">{{ initials(tutor.name) }}</span>
-              <span class="suggestion-info">
-                <strong class="suggestion-name">{{ tutor.name }}</strong>
-                <span class="suggestion-meta">{{ tutor.hourlyRate }} RON / oră @if (tutor.subjects.length) { · {{ tutor.subjects.join(', ') }} }</span>
-              </span>
-              <span class="suggestion-cta" aria-hidden="true">Profil →</span>
-            </a>
-          }
-        </div>
-      </section>
     }
 
     @if (error()) {
@@ -87,4 +83,8 @@
       <button type="submit" class="btn btn-accent" [disabled]="!canSend()">Send</button>
     </form>
   </div>
+
+  @if (suggestionsOpen()) {
+    <app-suggested-tutors-modal [tutors]="allSuggestions()" (closed)="suggestionsOpen.set(false)" />
+  }
 </section>

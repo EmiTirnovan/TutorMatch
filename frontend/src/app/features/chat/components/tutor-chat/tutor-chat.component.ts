@@ -20,8 +20,9 @@ import {
   MAX_CHAT_MESSAGE_LENGTH,
   SuggestedTutorDto
 } from '../../../../core/models/tutor-chat.models';
-import { RouterLink } from '@angular/router';
 import { PromptChipsComponent } from '../../../tutors/components/prompt-chips/prompt-chips.component';
+import { SuggestedTutorCardComponent } from '../suggested-tutor-card/suggested-tutor-card.component';
+import { SuggestedTutorsModalComponent } from '../suggested-tutors-modal/suggested-tutors-modal.component';
 
 interface ChatEntry {
   role: ChatRole;
@@ -52,19 +53,10 @@ export function formatAssistantText(text: string): string {
   return escaped.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 }
 
-export function initials(name: string): string {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase())
-    .slice(0, 2)
-    .join('');
-}
-
 @Component({
   selector: 'app-tutor-chat',
   standalone: true,
-  imports: [FormsModule, RouterLink, PromptChipsComponent],
+  imports: [FormsModule, PromptChipsComponent, SuggestedTutorCardComponent, SuggestedTutorsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tutor-chat.component.html',
   styleUrl: './tutor-chat.component.css'
@@ -77,17 +69,25 @@ export class TutorChatComponent {
   readonly starterPrompts = CHAT_STARTER_PROMPTS;
   readonly maxMessageLength = MAX_CHAT_MESSAGE_LENGTH;
   readonly formatAssistantText = formatAssistantText;
-  readonly initials = initials;
 
   readonly entries = signal<ChatEntry[]>([]);
   readonly draft = signal('');
   readonly sending = signal(false);
   readonly error = signal<string | null>(null);
+  readonly suggestionsOpen = signal(false);
 
-  /** The most recent recommendation; a newer one (e.g. "show me someone else") replaces it. */
-  readonly currentSuggestions = computed(
-    () => [...this.entries()].reverse().find((entry) => entry.tutors.length > 0)?.tutors ?? []
-  );
+  /** Every tutor suggested in this conversation, most recent first, each once. */
+  readonly allSuggestions = computed(() => {
+    const seen = new Map<string, SuggestedTutorDto>();
+    for (const entry of [...this.entries()].reverse()) {
+      for (const tutor of entry.tutors) {
+        if (!seen.has(tutor.tutorId)) {
+          seen.set(tutor.tutorId, tutor);
+        }
+      }
+    }
+    return [...seen.values()];
+  });
 
   /** One more user message plus its reply must still fit in the API's limit. */
   readonly conversationFull = computed(() => this.entries().length + 2 > MAX_CHAT_MESSAGES);
@@ -149,6 +149,7 @@ export class TutorChatComponent {
 
   reset(): void {
     this.entries.set([]);
+    this.suggestionsOpen.set(false);
     this.draft.set('');
     this.error.set(null);
   }

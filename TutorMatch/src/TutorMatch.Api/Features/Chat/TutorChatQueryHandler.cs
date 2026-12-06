@@ -1,5 +1,6 @@
 using System.ClientModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,16 @@ public sealed partial class TutorChatQueryHandler(
 
     public const string SearchRequiredReminder =
         "Ai recomandat un tutore fără să apelezi search_tutors. Apelează acum search_tutors și recomandă doar tutori din rezultatul ei.";
+
+    public const string NoTutorFoundReply =
+        "Nu am găsit niciun tutor potrivit pentru ce cauți. Poți să descrii altfel nevoia ta sau să încerci altă materie ori alt buget.";
+
+    public const string NoResultsForModel =
+        "Niciun tutor găsit. Spune-i elevului sincer că nu ai găsit pe nimeni potrivit și nu propune alte nume.";
+
+    /// <summary>{0} is the tutor's name, {1} the hourly rate.</summary>
+    public const string ClosestTutorReply =
+        "Nu am găsit o potrivire exactă, dar cel mai apropiat tutor de ce cauți este **{0}**, {1} lei/oră. Poți să te uiți pe profilul lui.";
 
     public const string SystemPrompt = """
         Ești asistentul TutorMatch și ajuți elevii și studenții să găsească tutorele potrivit.
@@ -64,6 +75,12 @@ public sealed partial class TutorChatQueryHandler(
                 foundTutors = result.IsSuccess
                     ? result.Value.Results.Where(t => maxHourlyRate is null || t.HourlyRate <= maxHourlyRate).ToList()
                     : [];
+                if (foundTutors.Count == 0)
+                {
+                    // Small models read an empty list as permission to make tutors up; say it in words.
+                    return (object)NoResultsForModel;
+                }
+
                 return foundTutors.Select(t => new
                 {
                     t.Name,
@@ -117,6 +134,28 @@ public sealed partial class TutorChatQueryHandler(
             .Where(t => reply.Contains(t.Name, StringComparison.OrdinalIgnoreCase))
             .Select(t => new SuggestedTutor(t.TutorId, t.Name, t.HourlyRate, t.Subjects))
             .ToList();
+
+        // A priced recommendation that names no searched tutor is invented: answer from the search instead.
+        // shortcut: an invented name next to a real one still gets through, upgrade if that shows up in practice.
+        if (suggestions.Count == 0 && PriceMentionRegex().IsMatch(reply))
+        {
+            logger.LogWarning("Chat model recommended tutors the search did not return; replacing the reply");
+            var closest = foundTutors.FirstOrDefault(t => !earlierReplies.Any(r => r.Contains(t.Name, StringComparison.OrdinalIgnoreCase)))
+                ?? foundTutors.FirstOrDefault();
+            if (closest is null)
+            {
+                reply = NoTutorFoundReply;
+            }
+            else
+            {
+                reply = string.Format(
+                    CultureInfo.InvariantCulture,
+                    ClosestTutorReply,
+                    closest.Name,
+                    closest.HourlyRate.ToString("0.##", CultureInfo.InvariantCulture));
+                suggestions = [new SuggestedTutor(closest.TutorId, closest.Name, closest.HourlyRate, closest.Subjects)];
+            }
+        }
 
         return Result<TutorChatResponse>.Success(new TutorChatResponse(reply, suggestions));
     }

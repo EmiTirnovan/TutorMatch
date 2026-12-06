@@ -190,6 +190,43 @@ public class TutorChatQueryHandlerTests
     }
 
     [Fact]
+    public async Task Given_SearchFindsNothing_When_ModelInventsATutor_Then_ReplySaysNoTutorWasFound()
+    {
+        // Arrange
+        _search.Results = [];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "chimie" })
+            .Replies("Îți recomand pe **Ion Inventat**, 60 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "chimie, clasa a 9-a")));
+
+        // Assert
+        result.Value.Reply.Should().Be(TutorChatQueryHandler.NoTutorFoundReply);
+        result.Value.SuggestedTutors.Should().BeEmpty();
+        _chatClient.ReceivedMessages[^1].Should().Contain(m => m.Contents.OfType<FunctionResultContent>()
+            .Any(r => r.Result!.ToString()!.Contains(TutorChatQueryHandler.NoResultsForModel)));
+    }
+
+    [Fact]
+    public async Task Given_SearchFoundTutors_When_ModelInventsAnother_Then_RepliesWithClosestNotYetSuggestedTutor()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop"), Tutor(PhysicsTutorId, "Dan Ene", hourlyRate: 55.5m)];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "alt tutor" })
+            .Replies("Poți încerca **Ion Inventat**, 60 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(
+            ("user", "mate"), ("assistant", "Îți recomand pe Ana Pop."), ("user", "Vreau alt tutor")));
+
+        // Assert
+        result.Value.Reply.Should().Contain("**Dan Ene**, 55.5 lei/oră").And.NotContain("Ion Inventat");
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(PhysicsTutorId);
+    }
+
+    [Fact]
     public async Task Given_TutorWithLongBio_When_SearchToolRuns_Then_ModelReceivesTruncatedBioAndNoIds()
     {
         // Arrange

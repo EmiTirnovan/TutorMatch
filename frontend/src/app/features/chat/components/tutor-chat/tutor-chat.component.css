@@ -33,10 +33,12 @@
 
 .message {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .message-user {
-  justify-content: flex-end;
+  align-items: flex-end;
 }
 
 .bubble {
@@ -61,102 +63,18 @@
   border-bottom-right-radius: var(--radius-sm);
 }
 
-.suggestions {
-  border-top: 1px solid var(--slate-200);
-  padding-top: 0.875rem;
-}
-
-.suggestions-title {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--slate-500);
-  margin-bottom: 0.5rem;
-}
-
-.suggestions-row {
-  display: flex;
-  gap: 0.625rem;
-  overflow-x: auto;
-  padding-bottom: 0.25rem;
-  scrollbar-width: thin;
-}
-
-.suggestion {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 260px;
-  max-width: 340px;
-  padding: 0.625rem 0.875rem;
-  background-color: var(--accent-50);
-  border: 1px solid var(--accent-100);
-  border-radius: var(--radius-md);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  animation: suggestion-in 0.25s ease-out;
-}
-
-.suggestion:hover {
-  border-color: var(--accent-500);
-  box-shadow: var(--shadow-sm);
-}
-
-.suggestion:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
-}
-
-.suggestion-avatar {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-full);
-  background-color: var(--surface);
-  color: var(--accent-600);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.suggestion-info {
+.message-tutors {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  flex: 1;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  width: min(360px, 78%);
 }
 
-.suggestion-name {
-  font-size: 0.9375rem;
-  color: var(--primary-900);
-}
-
-.suggestion-meta {
-  font-size: 0.8125rem;
-  color: var(--slate-500);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.suggestion-cta {
-  flex-shrink: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--accent-600);
-}
-
-@keyframes suggestion-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .typing {
@@ -193,8 +111,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .typing span,
-  .suggestion {
+  .typing span {
     animation: none;
   }
 }
@@ -238,12 +155,12 @@
     max-width: 90%;
   }
 
-  /* Leaves room on a phone screen for the suggestions and the composer under the log. */
+  /* Keeps the composer on screen under the log on a phone. */
   .message-log {
-    height: 45dvh;
+    height: 55dvh;
   }
 
-  .suggestion {
-    min-width: 230px;
+  .message-tutors {
+    width: 90%;
   }
 }

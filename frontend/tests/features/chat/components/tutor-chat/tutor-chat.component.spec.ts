@@ -42,8 +42,12 @@ describe('TutorChatComponent', () => {
   const assistantBubbles = (): string[] =>
     Array.from(element().querySelectorAll('.message-assistant .bubble')).map((b) => b.textContent!.trim());
 
-  const suggestionCards = (): HTMLElement[] =>
-    Array.from(element().querySelectorAll<HTMLElement>('.suggestions .suggestion'));
+  const names = (selector: string): string[] =>
+    Array.from(element().querySelectorAll(`${selector} .card-name`)).map((n) => n.textContent!.trim());
+  const suggestionsButton = (): HTMLButtonElement | undefined =>
+    Array.from(element().querySelectorAll<HTMLButtonElement>('.header-actions button')).find((b) =>
+      b.textContent!.includes('Tutori recomandați')
+    );
 
   const type = (text: string): void => {
     component.draft.set(text);
@@ -70,37 +74,42 @@ describe('TutorChatComponent', () => {
     expect(sendSpy).toHaveBeenCalledWith([{ role: 'user', content: 'Algoritmi, anul 1' }]);
     expect(userBubbles()).toEqual(['Algoritmi, anul 1']);
     expect(element().querySelector('.bubble strong')?.textContent).toBe('Andrei Pavel');
-    const cards = suggestionCards();
+    const cards = element().querySelectorAll<HTMLAnchorElement>('.message-assistant .message-tutors a');
     expect(cards.length).toBe(1);
     expect(cards[0].textContent).toContain('120 RON');
     expect(cards[0].getAttribute('href')).toBe('/tutors/t-1');
-    expect(element().querySelector('.message-log .suggestion')).toBeNull();
     expect(component.draft()).toBe('');
     expect(element().querySelector('.chip')).toBeNull();
   });
 
-  it('Given_StudentAsksForAnotherTutor_When_NewSuggestionArrives_Then_PanelShowsOnlyTheNewTutor', () => {
+  it('Given_StudentAsksForAnotherTutor_When_NewSuggestionArrives_Then_ShowsItsCardInTheConversationAndListsAllInTheModal', () => {
+    const ioana = { tutorId: 't-1', name: 'Ioana Marin', hourlyRate: 90, subjects: ['Matematică'] };
+    const cristina = { tutorId: 't-2', name: 'Cristina Pop', hourlyRate: 70, subjects: ['Matematică'] };
     sendSpy
-      .mockReturnValueOnce(of(reply('**Ioana Marin**, 90 lei.', [
-        { tutorId: 't-1', name: 'Ioana Marin', hourlyRate: 90, subjects: ['Matematică'] }
-      ])))
-      .mockReturnValueOnce(of(reply('Ok, ce nivel ai zis?')))
-      .mockReturnValueOnce(of(reply('**Cristina Pop**, 70 lei.', [
-        { tutorId: 't-2', name: 'Cristina Pop', hourlyRate: 70, subjects: ['Matematică'] }
-      ])));
+      .mockReturnValueOnce(of(reply('**Ioana Marin**, 90 lei.', [ioana])))
+      .mockReturnValueOnce(of(reply('**Cristina Pop**, 70 lei. Sau tot Ioana Marin.', [cristina, ioana])));
 
     component.send('Mate, clasa a 11-a');
+    fixture.detectChanges();
+    expect(suggestionsButton()!.textContent).toContain('(1)');
+
     component.send('Vreau alt tutor');
     fixture.detectChanges();
-    expect(suggestionCards().map((c) => c.querySelector('.suggestion-name')!.textContent)).toEqual(['Ioana Marin']);
+    expect(names('.message-tutors')).toEqual(['Ioana Marin', 'Cristina Pop', 'Ioana Marin']);
+    expect(suggestionsButton()!.textContent).toContain('(2)');
 
-    component.send('Clasa a 11-a');
+    suggestionsButton()!.click();
     fixture.detectChanges();
-    expect(suggestionCards().map((c) => c.querySelector('.suggestion-name')!.textContent)).toEqual(['Cristina Pop']);
+    expect(names('[role="dialog"]')).toEqual(['Cristina Pop', 'Ioana Marin']);
+
+    element().querySelector<HTMLButtonElement>('[role="dialog"] .btn-close')!.click();
+    fixture.detectChanges();
+    expect(element().querySelector('[role="dialog"]')).toBeNull();
 
     component.reset();
     fixture.detectChanges();
-    expect(element().querySelector('.suggestions')).toBeNull();
+    expect(suggestionsButton()).toBeUndefined();
+    expect(element().querySelector('.message-tutors')).toBeNull();
   });
 
   it('Given_PreviousTurns_When_SendingAgain_Then_PostsTheWholeConversation', () => {
