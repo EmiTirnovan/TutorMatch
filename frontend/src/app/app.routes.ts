@@ -10,6 +10,7 @@ import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { landingGuard } from './core/guards/landing.guard';
 import { LandingComponent } from './features/landing/components/landing/landing.component';
+import { TutorChatComponent } from './features/chat/components/tutor-chat/tutor-chat.component';
 import { EditProfileComponent } from './features/tutors/components/edit-profile/edit-profile.component';
 
 export const routes: Routes = [
@@ -17,6 +18,7 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
   { path: 'tutors/search', component: SearchTutorsComponent },
+  { path: 'assistant', component: TutorChatComponent, canActivate: [authGuard] },
   { path: 'profile', component: EditProfileComponent, canActivate: [authGuard] },
   { path: 'profile/edit', component: EditProfileComponent, canActivate: [authGuard] },
   {

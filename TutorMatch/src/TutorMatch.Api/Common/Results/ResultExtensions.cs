@@ -35,6 +35,7 @@ public static class ResultExtensions
             ErrorType.NotFound => TypedResults.NotFound(body),
             ErrorType.Conflict => TypedResults.Conflict(body),
             ErrorType.Failure => TypedResults.Json(body, statusCode: StatusCodes.Status500InternalServerError),
+            ErrorType.Unavailable => TypedResults.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable),
             _ => TypedResults.BadRequest(body)
         };
     }

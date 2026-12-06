@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { AuthService } from '../../../../../src/app/core/services/auth.service';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { SearchTutorsComponent, SEARCH_PAGE_SIZE } from '../../../../../src/app/features/tutors/components/search-tutors/search-tutors.component';
 import { TutorService } from '../../../../../src/app/core/services/tutor.service';
@@ -38,7 +39,8 @@ describe('SearchTutorsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: TutorService, useValue: { searchTutors: searchSpy } },
-        { provide: SemanticSearchService, useValue: { search: semanticSpy } }
+        { provide: SemanticSearchService, useValue: { search: semanticSpy } },
+        { provide: AuthService, useValue: { isAuthenticated: () => false, currentUser: () => null } }
       ]
     });
     fixture = TestBed.createComponent(SearchTutorsComponent);
@@ -161,6 +163,12 @@ describe('SearchTutorsComponent', () => {
 
     expect(element().querySelector('h1')?.textContent).toContain('Discover tutors');
     expect(element().querySelector('app-tutor-filter-bar form')).not.toBeNull();
+  });
+
+  it('Given_Page_When_Rendering_Then_ShowsTheFloatingAiAssistantButton', () => {
+    createPage(of(response([tutor('1', 'Maria Dragomir')])));
+
+    expect(element().querySelector('app-ai-chat-widget button.ai-chat-fab')?.getAttribute('aria-label')).toBe('Chat with an AI Agent');
   });
 
   it('Given_PendingRequest_When_Loading_Then_ShowsSkeletonCardsAndHidesResultCount', () => {

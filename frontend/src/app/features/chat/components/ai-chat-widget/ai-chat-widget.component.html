@@ -1,0 +1,38 @@
+@if (open()) {
+  <section
+    #panel
+    id="ai-chat-panel"
+    class="chat-panel card"
+    role="dialog"
+    aria-labelledby="ai-chat-panel-title"
+    (keydown)="onKeydown($event)"
+  >
+    <header class="panel-header">
+      <h2 id="ai-chat-panel-title">Tutor assistant</h2>
+      <button type="button" class="btn-close" aria-label="Close the assistant" (click)="close()">&times;</button>
+    </header>
+    <app-tutor-chat class="panel-chat" [compact]="true" />
+  </section>
+}
+
+<button
+  #fab
+  type="button"
+  class="ai-chat-fab"
+  [attr.aria-label]="open() ? 'Close the AI assistant' : 'Chat with an AI Agent'"
+  [attr.aria-expanded]="open()"
+  aria-controls="ai-chat-panel"
+  (click)="toggle()"
+>
+  @if (open()) {
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  } @else {
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M12 7l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" />
+    </svg>
+    <span class="ai-chat-fab-tooltip" aria-hidden="true">Chat with an AI Agent</span>
+  }
+</button>
