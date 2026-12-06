@@ -7,7 +7,7 @@ import { By } from '@angular/platform-browser';
 import { LocationPickerMapComponent } from '../../../../../src/app/features/locations/components/location-picker-map/location-picker-map.component';
 import { BookSessionModalComponent } from '../../../../../src/app/features/bookings/components/book-session-modal/book-session-modal.component';
 import { TutorDetailsResponse } from '../../../../../src/app/core/models/tutor.models';
-import { DEMO_STUDENT_ID, SessionType } from '../../../../../src/app/core/models/session.models';
+import { SessionType } from '../../../../../src/app/core/models/session.models';
 import { UserContextService } from '../../../../../src/app/core/services/user-context.service';
 
 const TUTOR: TutorDetailsResponse = {
@@ -48,7 +48,7 @@ describe('BookSessionModalComponent', () => {
     });
     httpMock = TestBed.inject(HttpTestingController);
     const userContext = TestBed.inject(UserContextService);
-    userContext.setStudentId(DEMO_STUDENT_ID);
+    userContext.setStudentId('student-test-id');
     fixture = TestBed.createComponent(BookSessionModalComponent);
     component = fixture.componentInstance;
     document.body.appendChild(fixture.nativeElement);
@@ -88,7 +88,7 @@ describe('BookSessionModalComponent', () => {
     confirmButton()?.click();
     const req = httpMock.expectOne('/api/v2/sessions');
     expect(booked).not.toHaveBeenCalled();
-    expect(req.request.headers.get('X-Student-Id')).toBe(DEMO_STUDENT_ID);
+    expect(req.request.headers.has('X-Student-Id')).toBe(false);
     expect(req.request.body).toEqual({
       tutorId: 'tutor-1',
       startTime: SLOT.start,

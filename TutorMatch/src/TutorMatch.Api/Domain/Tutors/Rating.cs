@@ -1,4 +1,6 @@
-﻿namespace TutorMatch.Api.Domain.Tutors;
+using TutorMatch.Api.Domain.Common;
+
+namespace TutorMatch.Api.Domain.Tutors;
 
 public class Rating
 {
@@ -25,7 +27,7 @@ public class Rating
         TutorId = tutorId;
         StudentId = studentId;
         Score = score;
-        Notes = notes?.Trim();
+        Notes = InputSanitizer.ValidateAndSanitizeOptional(notes, nameof(notes), InputSanitizer.MaxNotesLength);
         CreatedAt = DateTime.UtcNow;
     }
 }

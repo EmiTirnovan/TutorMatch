@@ -47,10 +47,14 @@ export class SessionCardComponent {
 
   readonly isPhysical = computed(() => this.session().type === SessionType.Physical);
 
-  /** Meet link is only useful while the session can still take place. */
-  readonly meetingLink = computed(() =>
-    !this.isPhysical() && this.isUpcomingSession() ? this.session().meetingLink || null : null
-  );
+  /** Meet link is only useful while the session can still take place, and must use http(s). */
+  readonly meetingLink = computed(() => {
+    if (this.isPhysical() || !this.isUpcomingSession()) {
+      return null;
+    }
+    const raw = this.session().meetingLink?.trim();
+    return raw && /^https?:\/\//i.test(raw) ? raw : null;
+  });
 
   readonly hasCoordinates = computed(() => this.session().latitude != null && this.session().longitude != null);
 

@@ -59,10 +59,9 @@ export class TutorService {
   rateSession(
     tutorId: string,
     sessionId: string,
-    studentId: string,
+    _studentId: string,
     request: RateSessionRequest
   ): Observable<void> {
-    const headers = new HttpHeaders({ 'X-Student-Id': studentId });
-    return this.http.post<void>(`${this.baseUrl}/${tutorId}/sessions/${sessionId}/rate`, request, { headers });
+    return this.http.post<void>(`${this.baseUrl}/${tutorId}/sessions/${sessionId}/rate`, request);
   }
 }

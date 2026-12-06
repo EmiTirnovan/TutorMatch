@@ -59,7 +59,22 @@ public class RegisterCommandHandler : ICommandHandler<RegisterCommand, Result<Au
                 Error.Conflict("Auth.EmailAlreadyExists", "An account with this email already exists.")));
         }
 
-        var role = string.IsNullOrWhiteSpace(command.Role) ? "Student" : command.Role.Trim();
+        var rawRole = string.IsNullOrWhiteSpace(command.Role) ? "Student" : command.Role.Trim();
+        string role;
+        if (rawRole.Equals("Student", StringComparison.OrdinalIgnoreCase))
+        {
+            role = "Student";
+        }
+        else if (rawRole.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
+        {
+            role = "Tutor";
+        }
+        else
+        {
+            return Task.FromResult(Result<AuthResponse>.Failure(
+                Error.Validation("Auth.InvalidRole", "Role must be either 'Student' or 'Tutor'.")));
+        }
+
         var passwordHash = _passwordHasher.HashPassword(command.Password);
 
         var user = new User(

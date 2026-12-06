@@ -38,7 +38,7 @@ public class User
         Id = id;
         Email = email.Trim().ToLowerInvariant();
         PasswordHash = passwordHash;
-        FullName = fullName.Trim();
+        FullName = InputSanitizer.ValidateAndSanitizeRequired(fullName, nameof(fullName), InputSanitizer.MaxNameLength);
         Role = role.Trim();
         GoogleId = string.IsNullOrWhiteSpace(googleId) ? null : googleId.Trim();
         CreatedAt = createdAt ?? DateTime.UtcNow;
@@ -59,6 +59,6 @@ public class User
     public void UpdateProfile(string fullName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName, nameof(fullName));
-        FullName = fullName.Trim();
+        FullName = InputSanitizer.ValidateAndSanitizeRequired(fullName, nameof(fullName), InputSanitizer.MaxNameLength);
     }
 }

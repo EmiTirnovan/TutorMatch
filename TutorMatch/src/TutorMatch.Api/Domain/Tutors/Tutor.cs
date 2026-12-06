@@ -217,5 +217,8 @@ public class Tutor
         {
             throw new ArgumentException("Tariful orar trebuie sa fie pozitiv.", nameof(hourlyRate));
         }
+
+        InputSanitizer.ValidateAndSanitizeRequired(name, nameof(name), InputSanitizer.MaxNameLength);
+        InputSanitizer.ValidateAndSanitizeOptional(bio, nameof(bio), InputSanitizer.MaxBioLength);
     }
 }

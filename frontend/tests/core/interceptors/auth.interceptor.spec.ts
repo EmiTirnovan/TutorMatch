@@ -56,4 +56,14 @@ describe('authInterceptor', () => {
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush([]);
   });
+
+  it('Given_TokenAvailable_When_RequestIsProtocolRelativeExternal_Then_DoesNotLeakToken', () => {
+    authService.token.set('jwt-test-token-123');
+
+    http.get('//evil.example.com/steal').subscribe();
+
+    const req = httpMock.expectOne('//evil.example.com/steal');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush([]);
+  });
 });

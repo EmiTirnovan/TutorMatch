@@ -16,13 +16,24 @@ public class GoogleAuthService : IGoogleAuthService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(idToken, nameof(idToken));
 
-        var settings = new GoogleJsonWebSignature.ValidationSettings();
-        if (!string.IsNullOrWhiteSpace(_options.ClientId))
+        if (string.IsNullOrWhiteSpace(_options.ClientId) ||
+            _options.ClientId.Contains("YOUR_GOOGLE_CLIENT_ID", StringComparison.OrdinalIgnoreCase))
         {
-            settings.Audience = new[] { _options.ClientId };
+            throw new InvalidOperationException("Google OAuth ClientId is not configured on the server.");
         }
 
+        var settings = new GoogleJsonWebSignature.ValidationSettings
+        {
+            Audience = new[] { _options.ClientId }
+        };
+
         var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
-        return new GoogleUserInfo(payload.Subject, payload.Email, payload.Name);
+
+        if (!payload.EmailVerified)
+        {
+            throw new InvalidJwtException("Google account email is not verified.");
+        }
+
+        return new GoogleUserInfo(payload.Subject, payload.Email, payload.Name, payload.EmailVerified);
     }
 }

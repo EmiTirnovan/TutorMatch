@@ -41,9 +41,20 @@ export class LoginComponent implements AfterViewInit {
 
   constructor() {
     const queryReturn = this.route.snapshot.queryParams['returnUrl'];
-    if (queryReturn) {
+    if (this.isSafeReturnUrl(queryReturn)) {
       this.returnUrl = queryReturn;
     }
+  }
+
+  private isSafeReturnUrl(url: unknown): url is string {
+    if (typeof url !== 'string' || !url.startsWith('/')) {
+      return false;
+    }
+    // Block protocol-relative URLs (//evil.com), backslashes, or embedded schemes
+    if (url.startsWith('//') || url.includes('\\') || url.includes('://')) {
+      return false;
+    }
+    return true;
   }
 
   ngAfterViewInit(): void {
