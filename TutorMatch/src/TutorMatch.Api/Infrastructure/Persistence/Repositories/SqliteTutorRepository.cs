@@ -28,24 +28,28 @@ public class SqliteTutorRepository : ITutorRepository
             throw new InvalidOperationException($"A tutor with ID '{tutor.Id}' already exists.");
         }
 
-        using var transaction = _context.Database.BeginTransaction();
-        try
+        var strategy = _context.Database.CreateExecutionStrategy();
+        strategy.Execute(() =>
         {
-            foreach (var ts in tutor.TutorSubjects)
+            using var transaction = _context.Database.BeginTransaction();
+            try
             {
-                var subject = ts.Subject ?? _context.Subjects.Find(ts.SubjectId);
-                subject?.IncrementUsage(1);
-            }
+                foreach (var ts in tutor.TutorSubjects)
+                {
+                    var subject = ts.Subject ?? _context.Subjects.Find(ts.SubjectId);
+                    subject?.IncrementUsage(1);
+                }
 
-            _context.Tutors.Add(tutor);
-            _context.SaveChanges();
-            transaction.Commit();
-        }
-        catch
-        {
-            transaction.Rollback();
-            throw;
-        }
+                _context.Tutors.Add(tutor);
+                _context.SaveChanges();
+                transaction.Commit();
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
+        });
     }
 
     public Tutor? GetById(Guid id)
@@ -73,105 +77,113 @@ public class SqliteTutorRepository : ITutorRepository
     {
         ArgumentNullException.ThrowIfNull(tutor);
 
-        using var transaction = _context.Database.BeginTransaction();
-        try
+        var strategy = _context.Database.CreateExecutionStrategy();
+        strategy.Execute(() =>
         {
-            var oldSubjectIds = _context.TutorSubjects
-                .AsNoTracking()
-                .Where(ts => ts.TutorId == tutor.Id)
-                .Select(ts => ts.SubjectId)
-                .ToHashSet();
-
-            var newSubjectIds = tutor.TutorSubjects.Select(ts => ts.SubjectId).ToHashSet();
-
-            var addedIds = newSubjectIds.Except(oldSubjectIds).ToList();
-            var removedIds = oldSubjectIds.Except(newSubjectIds).ToList();
-
-            foreach (var id in addedIds)
+            using var transaction = _context.Database.BeginTransaction();
+            try
             {
-                var subject = _context.Subjects.Find(id);
-                subject?.IncrementUsage(1);
-            }
+                var oldSubjectIds = _context.TutorSubjects
+                    .AsNoTracking()
+                    .Where(ts => ts.TutorId == tutor.Id)
+                    .Select(ts => ts.SubjectId)
+                    .ToHashSet();
 
-            foreach (var id in removedIds)
-            {
-                var subject = _context.Subjects.Find(id);
-                subject?.DecrementUsage(1);
-            }
+                var newSubjectIds = tutor.TutorSubjects.Select(ts => ts.SubjectId).ToHashSet();
 
-            var entry = _context.Entry(tutor);
-            if (entry.State == EntityState.Detached)
-            {
-                var existing = _context.Tutors
-                    .Include(t => t.Availability)
-                    .Include(t => t.TutorSubjects)
-                        .ThenInclude(ts => ts.Subject)
-                    .FirstOrDefault(t => t.Id == tutor.Id);
+                var addedIds = newSubjectIds.Except(oldSubjectIds).ToList();
+                var removedIds = oldSubjectIds.Except(newSubjectIds).ToList();
 
-                if (existing is null)
+                foreach (var id in addedIds)
                 {
-                    throw new KeyNotFoundException($"Tutor with ID '{tutor.Id}' was not found.");
+                    var subject = _context.Subjects.Find(id);
+                    subject?.IncrementUsage(1);
                 }
 
-                existing.UpdateProfile(tutor.Name, tutor.Bio, tutor.HourlyRate);
-                existing.UpdateAvailability(tutor.Availability);
-
-                var subjects = tutor.TutorSubjects
-                    .Select(ts => ts.Subject ?? _context.Subjects.Find(ts.SubjectId))
-                    .Where(s => s is not null)
-                    .Select(s => s!);
-                existing.UpdateSubjects(subjects);
-            }
-            else
-            {
-                var exists = _context.Tutors.Any(t => t.Id == tutor.Id);
-                if (!exists)
+                foreach (var id in removedIds)
                 {
-                    throw new KeyNotFoundException($"Tutor with ID '{tutor.Id}' was not found.");
+                    var subject = _context.Subjects.Find(id);
+                    subject?.DecrementUsage(1);
                 }
-            }
 
-            _context.SaveChanges();
-            transaction.Commit();
-        }
-        catch
-        {
-            transaction.Rollback();
-            throw;
-        }
+                var entry = _context.Entry(tutor);
+                if (entry.State == EntityState.Detached)
+                {
+                    var existing = _context.Tutors
+                        .Include(t => t.Availability)
+                        .Include(t => t.TutorSubjects)
+                            .ThenInclude(ts => ts.Subject)
+                        .FirstOrDefault(t => t.Id == tutor.Id);
+
+                    if (existing is null)
+                    {
+                        throw new KeyNotFoundException($"Tutor with ID '{tutor.Id}' was not found.");
+                    }
+
+                    existing.UpdateProfile(tutor.Name, tutor.Bio, tutor.HourlyRate);
+                    existing.UpdateAvailability(tutor.Availability);
+
+                    var subjects = tutor.TutorSubjects
+                        .Select(ts => ts.Subject ?? _context.Subjects.Find(ts.SubjectId))
+                        .Where(s => s is not null)
+                        .Select(s => s!);
+                    existing.UpdateSubjects(subjects);
+                }
+                else
+                {
+                    var exists = _context.Tutors.Any(t => t.Id == tutor.Id);
+                    if (!exists)
+                    {
+                        throw new KeyNotFoundException($"Tutor with ID '{tutor.Id}' was not found.");
+                    }
+                }
+
+                _context.SaveChanges();
+                transaction.Commit();
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
+        });
     }
 
     public bool Delete(Guid id)
     {
-        using var transaction = _context.Database.BeginTransaction();
-        try
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return strategy.Execute(() =>
         {
-            var tutor = _context.Tutors
-                .Include(t => t.TutorSubjects)
-                    .ThenInclude(ts => ts.Subject)
-                .FirstOrDefault(t => t.Id == id);
-
-            if (tutor is null)
+            using var transaction = _context.Database.BeginTransaction();
+            try
             {
-                return false;
-            }
+                var tutor = _context.Tutors
+                    .Include(t => t.TutorSubjects)
+                        .ThenInclude(ts => ts.Subject)
+                    .FirstOrDefault(t => t.Id == id);
 
-            foreach (var ts in tutor.TutorSubjects)
+                if (tutor is null)
+                {
+                    return false;
+                }
+
+                foreach (var ts in tutor.TutorSubjects)
+                {
+                    var subject = ts.Subject ?? _context.Subjects.Find(ts.SubjectId);
+                    subject?.DecrementUsage(1);
+                }
+
+                _context.Tutors.Remove(tutor);
+                _context.SaveChanges();
+                transaction.Commit();
+                return true;
+            }
+            catch
             {
-                var subject = ts.Subject ?? _context.Subjects.Find(ts.SubjectId);
-                subject?.DecrementUsage(1);
+                transaction.Rollback();
+                throw;
             }
-
-            _context.Tutors.Remove(tutor);
-            _context.SaveChanges();
-            transaction.Commit();
-            return true;
-        }
-        catch
-        {
-            transaction.Rollback();
-            throw;
-        }
+        });
     }
 
     public Subject GetOrCreateSubject(string name)
@@ -185,7 +197,9 @@ public class SqliteTutorRepository : ITutorRepository
             return local;
         }
 
-        var existing = _context.Subjects.FirstOrDefault(s => EF.Functions.Collate(s.Name, "NOCASE") == normalized || s.Name == normalized);
+        var existing = _context.Database.IsSqlite()
+            ? _context.Subjects.FirstOrDefault(s => EF.Functions.Collate(s.Name, "NOCASE") == normalized || s.Name == normalized)
+            : _context.Subjects.FirstOrDefault(s => s.Name.ToLower() == normalized.ToLower());
         if (existing is not null)
         {
             return existing;

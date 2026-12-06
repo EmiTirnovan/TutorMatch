@@ -21,7 +21,36 @@ namespace TutorMatch.Api.Infrastructure;
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public static class DependencyInjection
 {
-    // Production SQLite persistence registration
+    // Environment-aware persistence registration (SQLite for local/dev, Azure SQL / SQL Server for production)
+    public static IServiceCollection AddPersistence(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var provider = configuration["Database:Provider"] ?? "Sqlite";
+        var connectionString = configuration.GetConnectionString("DefaultConnection") ?? "Data Source=tutormatch.db";
+
+        if (string.Equals(provider, "SqlServer", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddDbContext<TutorMatchDbContext>(options =>
+            {
+                options.UseSqlServer(connectionString, sqlOptions =>
+                {
+                    // Handles Azure SQL Serverless auto-pause wake-up and transient cloud errors
+                    sqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 5,
+                        maxRetryDelay: TimeSpan.FromSeconds(15),
+                        errorNumbersToAdd: null);
+                });
+            });
+
+            RegisterCommonServices(services);
+            return services;
+        }
+
+        return services.AddSqliteRepositories(connectionString);
+    }
+
+    // Production/local SQLite persistence registration
     public static IServiceCollection AddSqliteRepositories(
         this IServiceCollection services,
         string connectionString = "Data Source=tutormatch.db")
@@ -31,6 +60,12 @@ public static class DependencyInjection
             options.UseSqlite(connectionString);
         });
 
+        RegisterCommonServices(services);
+        return services;
+    }
+
+    private static void RegisterCommonServices(IServiceCollection services)
+    {
         services.AddScoped<IUserRepository, SqliteUserRepository>();
         services.AddScoped<ITutorRepository, SqliteTutorRepository>();
         services.AddScoped<ISessionRepository, SqliteSessionRepository>();
@@ -40,8 +75,6 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
-
-        return services;
     }
 
     // Google Meet when credentials are configured (user-secrets / env vars), otherwise the Jitsi fallback.

@@ -18,8 +18,7 @@ public class SubjectConfiguration : IEntityTypeConfiguration<Subject>
 
         builder.Property(s => s.Name)
             .IsRequired()
-            .HasMaxLength(200)
-            .UseCollation("NOCASE");
+            .HasMaxLength(200);
 
         builder.HasIndex(s => s.Name)
             .IsUnique();

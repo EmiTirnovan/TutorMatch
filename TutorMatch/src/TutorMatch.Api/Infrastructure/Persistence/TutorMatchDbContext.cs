@@ -30,5 +30,13 @@ public class TutorMatchDbContext : DbContext
 
         // Automatically discover and apply all IEntityTypeConfiguration implementations
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TutorMatchDbContext).Assembly);
+
+        // Apply SQLite-only NOCASE collation only when targeting SQLite (SQL Server uses CI collation by default)
+        if (Database.IsSqlite())
+        {
+            modelBuilder.Entity<Subject>()
+                .Property(s => s.Name)
+                .UseCollation("NOCASE");
+        }
     }
 }

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -157,9 +158,8 @@ public class Program
 
         builder.Services.AddAuthorization();
 
-        // Configure SQLite persistence replacing in-memory repositories
-        builder.Services.AddSqliteRepositories(
-            builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=tutormatch.db");
+        // Configure persistence (SQLite for local/dev, Azure SQL / SQL Server in production)
+        builder.Services.AddPersistence(builder.Configuration);
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddCqrs();
@@ -168,6 +168,11 @@ public class Program
         builder.Services.AddTutorChatRateLimiting();
 
         var app = builder.Build();
+
+        app.UseForwardedHeaders(new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+        });
 
         // Defense-in-depth HTTP security headers
         app.Use(async (context, next) =>
@@ -185,6 +190,15 @@ public class Program
         }
 
         app.UseCors();
+
+        var hasSpaFrontend = !string.IsNullOrEmpty(app.Environment.WebRootPath) &&
+            File.Exists(Path.Combine(app.Environment.WebRootPath, "index.html"));
+
+        if (hasSpaFrontend)
+        {
+            app.UseDefaultFiles();
+            app.UseStaticFiles();
+        }
 
         app.Use(async (context, next) =>
         {
@@ -226,7 +240,14 @@ public class Program
         app.UseAuthentication();
         app.UseAuthorization();
 
-        app.MapGet("/", () => "TutorMatch API is running.").ExcludeFromDescription();
+        if (!hasSpaFrontend)
+        {
+            app.MapGet("/", () => "TutorMatch API is running.").ExcludeFromDescription();
+        }
+
+        app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
+            .AllowAnonymous()
+            .ExcludeFromDescription();
 
         app.MapAuthEndpoints();
         app.MapTutorEndpoints();
@@ -234,13 +255,37 @@ public class Program
         app.MapDiscoveryEndpoints();
         app.MapSubjectsEndpoints();
         app.MapStudentsEndpoints();
-        app.MapTutorChatEndpoints();    
+        app.MapTutorChatEndpoints();
 
-        // Migrate SQLite database on startup (no hardcoded demo credentials or demo GUIDs)
+        if (hasSpaFrontend)
+        {
+            app.MapFallbackToFile("index.html");
+        }
+
+        // Initialize database schema on startup (SQLite uses EF migrations; Azure SQL uses EnsureCreated with retry)
         using (var scope = app.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<TutorMatchDbContext>();
-            dbContext.Database.Migrate();
+            if (dbContext.Database.IsSqlite())
+            {
+                dbContext.Database.Migrate();
+            }
+            else
+            {
+                var strategy = dbContext.Database.CreateExecutionStrategy();
+                strategy.Execute(() => dbContext.Database.EnsureCreated());
+            }
+
+            // Optional idempotent demo data seeding for fresh cloud deployments (disabled by default)
+            if (app.Configuration.GetValue<bool>("DemoSeed:Enabled"))
+            {
+                var demoPassword = app.Configuration["DemoSeed:Password"];
+                if (!string.IsNullOrWhiteSpace(demoPassword) && demoPassword.Length >= 8)
+                {
+                    var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+                    DemoDataSeeder.SeedIfEmpty(dbContext, passwordHasher, demoPassword);
+                }
+            }
         }
 
         // Register in-process subscriber for AI embedding generation
