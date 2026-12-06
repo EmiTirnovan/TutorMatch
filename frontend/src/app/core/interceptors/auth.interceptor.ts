@@ -6,9 +6,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const token = authService.getToken();
 
-  const isApiRequest = req.url.startsWith('/api') || !req.url.startsWith('http');
+  // Only attach Bearer token to relative same-origin API paths; never leak tokens to external or protocol-relative URLs (e.g. //evil.com).
+  const isSafeSameOriginUrl =
+    req.url.startsWith('/') && !req.url.startsWith('//') && !req.url.includes('\\');
 
-  if (token && isApiRequest) {
+  if (token && isSafeSameOriginUrl) {
     req = req.clone({
       setHeaders: {
         Authorization: `Bearer ${token}`

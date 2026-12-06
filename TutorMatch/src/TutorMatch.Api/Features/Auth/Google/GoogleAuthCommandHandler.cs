@@ -44,10 +44,16 @@ public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Resul
         {
             googleUser = await _googleAuthService.ValidateTokenAsync(command.Token, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             return Result<AuthResponse>.Failure(
-                Error.Validation("Auth.GoogleTokenInvalid", $"Google token validation failed: {ex.Message}"));
+                Error.Validation("Auth.GoogleTokenInvalid", "Google token validation failed."));
+        }
+
+        if (!googleUser.EmailVerified)
+        {
+            return Result<AuthResponse>.Failure(
+                Error.Validation("Auth.UnverifiedEmail", "Google account email must be verified."));
         }
 
         if (string.IsNullOrWhiteSpace(googleUser.Email) || !googleUser.Email.Contains('@'))
@@ -76,7 +82,22 @@ public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Resul
         // 3. If still not found, create new User
         if (user is null)
         {
-            var role = string.IsNullOrWhiteSpace(command.Role) ? "Student" : command.Role.Trim();
+            var rawRole = string.IsNullOrWhiteSpace(command.Role) ? "Student" : command.Role.Trim();
+            string role;
+            if (rawRole.Equals("Student", StringComparison.OrdinalIgnoreCase))
+            {
+                role = "Student";
+            }
+            else if (rawRole.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
+            {
+                role = "Tutor";
+            }
+            else
+            {
+                return Result<AuthResponse>.Failure(
+                    Error.Validation("Auth.InvalidRole", "Role must be either 'Student' or 'Tutor'."));
+            }
+
             var fullName = string.IsNullOrWhiteSpace(googleUser.Name) ? normalizedEmail.Split('@')[0] : googleUser.Name.Trim();
 
             user = new User(

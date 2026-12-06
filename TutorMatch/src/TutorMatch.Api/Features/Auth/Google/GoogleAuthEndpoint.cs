@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TutorMatch.Api.Common.Cqrs;
 using TutorMatch.Api.Common.Results;
+using TutorMatch.Api.Features.SemanticSearch;
 
 namespace TutorMatch.Api.Features.Auth.Google;
 
@@ -12,6 +13,7 @@ public static class GoogleAuthEndpoint
     public static IEndpointRouteBuilder MapGoogleAuth(this IEndpointRouteBuilder group)
     {
         group.MapPost("/google", HandleAsync)
+            .RequireRateLimiting(SemanticSearchRateLimiting.AuthPolicyName)
             .WithSummary("Authenticate or register via Google ID Token")
             .Produces<AuthResponse>(StatusCodes.Status200OK)
             .ProducesErrors(StatusCodes.Status400BadRequest);

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TutorMatch.Api.Common.Cqrs;
 using TutorMatch.Api.Common.Results;
+using TutorMatch.Api.Features.SemanticSearch;
 
 namespace TutorMatch.Api.Features.Auth.Login;
 
@@ -12,6 +13,7 @@ public static class LoginEndpoint
     public static IEndpointRouteBuilder MapLogin(this IEndpointRouteBuilder group)
     {
         group.MapPost("/login", HandleAsync)
+            .RequireRateLimiting(SemanticSearchRateLimiting.AuthPolicyName)
             .WithSummary("Log in with email and password")
             .Produces<AuthResponse>(StatusCodes.Status200OK)
             .ProducesErrors(StatusCodes.Status400BadRequest);

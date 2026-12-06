@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using TutorMatch.Api.Common.Cqrs;
 using TutorMatch.Api.Common.Results;
+using TutorMatch.Api.Features.SemanticSearch;
 
 namespace TutorMatch.Api.Features.Auth.Register;
 
@@ -12,6 +13,7 @@ public static class RegisterEndpoint
     public static IEndpointRouteBuilder MapRegister(this IEndpointRouteBuilder group)
     {
         group.MapPost("/register", HandleAsync)
+            .RequireRateLimiting(SemanticSearchRateLimiting.AuthPolicyName)
             .WithSummary("Register a new user with email and password")
             .Produces<AuthResponse>(StatusCodes.Status201Created)
             .ProducesErrors(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
