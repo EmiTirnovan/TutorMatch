@@ -1,0 +1,272 @@
+<div class="landing">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="badge badge-primary">University peer tutoring</span>
+        <h1 id="hero-title" class="hero-title">Find a tutor for the problem you're stuck on</h1>
+        <p class="hero-lead">
+          Describe what you need help with in your own words. TutorMatch suggests tutors from your
+          university, so you can compare them and book a session.
+        </p>
+
+        <div class="hero-search" data-testid="landing-search">
+          <app-semantic-search-bar [(query)]="query" (searchRequested)="onSearch($event)" />
+          <app-prompt-chips (promptSelected)="onPromptSelected($event)" />
+        </div>
+
+        <div class="hero-actions">
+          <a
+            routerLink="/tutors/search"
+            class="btn btn-primary"
+            data-testid="landing-find-tutor-btn"
+            >Find a tutor</a
+          >
+          <a routerLink="/register" [queryParams]="{ role: 'tutor' }" class="btn btn-secondary" data-testid="landing-become-tutor-btn"
+            >Become a tutor</a
+          >
+        </div>
+      </div>
+
+      <figure class="hero-preview" data-testid="landing-preview">
+        <div class="card preview-card">
+          <div class="preview-header">
+            <div class="avatar-circle" aria-hidden="true">MD</div>
+            <div>
+              <h2 class="preview-name">Maria Dragomir</h2>
+              <p class="text-muted text-sm">Year 3, Computer Science</p>
+            </div>
+          </div>
+          <p class="preview-bio text-sm">
+            I explain pointers and memory management step by step, with small examples you can run
+            yourself.
+          </p>
+          <div class="preview-subjects">
+            <span class="badge badge-primary">C++</span>
+            <span class="badge badge-primary">Algoritmi</span>
+            <span class="badge badge-primary">Structuri de date</span>
+          </div>
+          <div class="preview-footer">
+            <span class="preview-price"><strong>70 RON</strong> / hour</span>
+            <span class="badge badge-neutral">Next slot: tomorrow, 18:00</span>
+          </div>
+        </div>
+        <figcaption class="preview-caption text-muted text-sm">
+          Example tutor card with sample data
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="how-title" data-testid="landing-how-it-works">
+    <div class="container">
+      <div class="section-heading">
+        <h2 id="how-title">How it works</h2>
+        <p class="text-muted">From a question to a booked session in three steps.</p>
+      </div>
+      <ol class="steps">
+        <li class="card step">
+          <span class="step-icon" aria-hidden="true">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+          </span>
+          <h3>Describe the problem</h3>
+          <p class="text-muted">
+            Write what you're struggling with, or filter tutors by subject, price and date.
+          </p>
+        </li>
+        <li class="card step">
+          <span class="step-icon" aria-hidden="true">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          <h3>Compare tutors</h3>
+          <p class="text-muted">
+            See subjects, hourly rate, ratings and reviews from other students.
+          </p>
+        </li>
+        <li class="card step">
+          <span class="step-icon" aria-hidden="true">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+              <path d="m9 16 2 2 4-4" />
+            </svg>
+          </span>
+          <h3>Book a time slot</h3>
+          <p class="text-muted">
+            Pick a free slot. Cancel for free up to 12 hours before the session starts.
+          </p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section
+    class="section section-alt"
+    aria-labelledby="semantic-title"
+    data-testid="landing-semantic"
+  >
+    <div class="container semantic-grid">
+      <div>
+        <h2 id="semantic-title">Search by describing the problem</h2>
+        <p class="text-muted semantic-lead">
+          You don't need to know the exact subject name. Write a sentence like “I need help with
+          pointers” and the search compares it with tutors' subjects and bios.
+        </p>
+      </div>
+      <ul class="semantic-points">
+        <li class="semantic-point">
+          <span class="point-icon" aria-hidden="true">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </span>
+          <span>Shows up to five tutors that fit your description best.</span>
+        </li>
+        <li class="semantic-point">
+          <span class="point-icon" aria-hidden="true">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </span>
+          <span
+            >If the smart search is unavailable, it switches to keyword search and tells you which
+            one was used.</span
+          >
+        </li>
+        <li class="semantic-point">
+          <span class="point-icon" aria-hidden="true">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </span>
+          <span>You always make the final choice. Check each profile before you book.</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="tutors-title" data-testid="landing-for-tutors">
+    <div class="container">
+      <div class="card tutors-card">
+        <div>
+          <h2 id="tutors-title">Share what you know</h2>
+          <p class="text-muted tutors-lead">
+            Are you further along in your studies? Create a tutor profile, set your own hourly rate
+            and choose when you're available.
+          </p>
+        </div>
+        <a routerLink="/register" [queryParams]="{ role: 'tutor' }" class="btn btn-accent" data-testid="landing-tutors-cta"
+          >Become a tutor</a
+        >
+      </div>
+    </div>
+  </section>
+
+  <section class="section final-cta" aria-labelledby="cta-title" data-testid="landing-final-cta">
+    <div class="container final-cta-inner">
+      <h2 id="cta-title">Ready to find your tutor?</h2>
+      <p class="text-muted">Browse tutors without an account. Sign up when you want to book.</p>
+      <div class="hero-actions final-actions">
+        <a
+          routerLink="/tutors/search"
+          class="btn btn-primary"
+          data-testid="landing-final-search-btn"
+          >Find a tutor</a
+        >
+        <a routerLink="/login" class="btn btn-secondary" data-testid="landing-final-login-btn"
+          >Log in</a
+        >
+      </div>
+    </div>
+  </section>
+
+  <footer class="landing-footer" data-testid="landing-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <svg
+          class="footer-logo"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+          <path d="M6 12v5c3 3 9 3 12 0v-5" />
+        </svg>
+        <span class="footer-name">TutorMatch</span>
+        <span class="text-muted text-sm">University peer tutoring</span>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a routerLink="/tutors/search">Discover tutors</a>
+        <a routerLink="/register" [queryParams]="{ role: 'tutor' }">Become a tutor</a>
+        <a routerLink="/login">Log in</a>
+      </nav>
+    </div>
+  </footer>
+</div>

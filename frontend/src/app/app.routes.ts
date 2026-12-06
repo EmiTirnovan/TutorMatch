@@ -8,11 +8,13 @@ import { LoginComponent } from './features/auth/components/login/login.component
 import { RegisterComponent } from './features/auth/components/register/register.component';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
+import { landingGuard } from './core/guards/landing.guard';
+import { LandingComponent } from './features/landing/components/landing/landing.component';
 import { TutorChatComponent } from './features/chat/components/tutor-chat/tutor-chat.component';
 import { EditProfileComponent } from './features/tutors/components/edit-profile/edit-profile.component';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'tutors/search', pathMatch: 'full' },
+  { path: '', component: LandingComponent, canActivate: [landingGuard], pathMatch: 'full' },
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
   { path: 'tutors/search', component: SearchTutorsComponent },
@@ -34,5 +36,5 @@ export const routes: Routes = [
   { path: 'sessions', component: MySessionsComponent, canActivate: [authGuard] },
   { path: 'sessions/my', redirectTo: 'sessions' },
   { path: 'my-sessions', redirectTo: 'sessions' },
-  { path: '**', redirectTo: 'tutors/register' },
+  { path: '**', redirectTo: '' },
 ];

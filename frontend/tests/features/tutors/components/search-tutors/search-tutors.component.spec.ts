@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { AuthService } from '../../../../../src/app/core/services/auth.service';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { SearchTutorsComponent, SEARCH_PAGE_SIZE } from '../../../../../src/app/features/tutors/components/search-tutors/search-tutors.component';
@@ -530,4 +530,55 @@ describe('SearchTutorsComponent', () => {
       expect(element().querySelector('app-evaluation-dashboard')).toBeNull();
     });
   });
-});
+
+  describe('initial query from the URL', () => {
+    const createPageWithQuery = (queryParams: Record<string, string>): void => {
+      searchSpy = vi.fn<(filters: TutorSearchFilters) => Observable<TutorSearchResponse>>().mockReturnValue(of(response([])));
+      semanticSpy = vi.fn<(query: string) => Observable<SemanticSearchResult>>().mockReturnValue(
+        of({ mode: 'semantic', message: null, tutors: [{ ...tutor('s1', 'Maria Dragomir'), similarityScore: 0.9 }] })
+      );
+      TestBed.configureTestingModule({
+        imports: [SearchTutorsComponent],
+        providers: [
+          provideRouter([]),
+          { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } },
+          { provide: TutorService, useValue: { searchTutors: searchSpy } },
+          { provide: SemanticSearchService, useValue: { search: semanticSpy } }
+        ]
+      });
+      fixture = TestBed.createComponent(SearchTutorsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+
+    it('Given_QueryParam_When_Initialized_Then_RunsSemanticSearchInsteadOfClassicList', () => {
+      createPageWithQuery({ q: 'Pointeri în C' });
+
+      expect(semanticSpy).toHaveBeenCalledWith('Pointeri în C');
+      expect(searchSpy).not.toHaveBeenCalled();
+      expect(component.semanticQuery()).toBe('Pointeri în C');
+      expect(component.activeSemanticQuery()).toBe('Pointeri în C');
+      expect(component.searchMode()).toBe('semantic');
+      expect(fixture.nativeElement.querySelectorAll('app-tutor-card').length).toBe(1);
+    });
+
+    it('Given_QueryParamWithSurroundingSpaces_When_Initialized_Then_SearchesTrimmedText', () => {
+      createPageWithQuery({ q: '   sortări   ' });
+
+      expect(semanticSpy).toHaveBeenCalledWith('sortări');
+    });
+
+    it('Given_BlankQueryParam_When_Initialized_Then_LoadsClassicListWithoutSemanticSearch', () => {
+      createPageWithQuery({ q: '   ' });
+
+      expect(semanticSpy).not.toHaveBeenCalled();
+      expect(searchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('Given_NoQueryParam_When_Initialized_Then_LoadsClassicListWithoutSemanticSearch', () => {
+      createPageWithQuery({});
+
+      expect(semanticSpy).not.toHaveBeenCalled();
+      expect(searchSpy).toHaveBeenCalledTimes(1);
+    });
+  });});

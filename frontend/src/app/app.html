@@ -43,7 +43,9 @@
           Manage Availability
         </a>
       } @else if (!isAuthenticated()) {
-        <a routerLink="/register" routerLinkActive="active" class="nav-item"> Become a Tutor </a>
+        <a [routerLink]="['/register']" [queryParams]="{ role: 'tutor' }" routerLinkActive="active" class="nav-item">
+          Become a Tutor
+        </a>
       }
     </nav>
 

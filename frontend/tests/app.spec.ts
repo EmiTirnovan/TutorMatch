@@ -40,8 +40,28 @@ describe('App', () => {
     expect(links.map((link) => link.textContent?.trim())).toContain('Become a Tutor');
     expect(links.map((link) => link.textContent?.trim())).toContain('My Sessions');
   });
-});
 
+  it('Given_Visitor_When_RenderingNavigation_Then_BecomeATutorLinkPreselectsTutorRole', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('nav.nav-links a'));
+    const becomeTutor = links.find((link) => link.textContent?.includes('Become a Tutor'));
+
+    expect(becomeTutor?.getAttribute('href')).toBe('/register?role=tutor');
+  });
+
+  it('Given_Visitor_When_RenderingHeader_Then_RegisterButtonKeepsDefaultRole', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const register = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="header-register-btn"]');
+
+    expect(register?.getAttribute('href')).toBe('/register');
+  });
+});
 describe('App navigation', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
