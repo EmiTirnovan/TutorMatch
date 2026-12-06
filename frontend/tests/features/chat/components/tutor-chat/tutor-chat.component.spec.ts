@@ -4,7 +4,6 @@ import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import {
   CHAT_ERROR_MESSAGES,
-  CHAT_STARTER_PROMPTS,
   TutorChatComponent,
   formatAssistantText
 } from '../../../../../src/app/features/chat/components/tutor-chat/tutor-chat.component';
@@ -46,7 +45,7 @@ describe('TutorChatComponent', () => {
     Array.from(element().querySelectorAll(`${selector} .card-name`)).map((n) => n.textContent!.trim());
   const suggestionsButton = (): HTMLButtonElement | undefined =>
     Array.from(element().querySelectorAll<HTMLButtonElement>('.header-actions button')).find((b) =>
-      b.textContent!.includes('Tutori recomandați')
+      b.textContent!.includes('Recommended tutors')
     );
 
   const type = (text: string): void => {
@@ -54,9 +53,9 @@ describe('TutorChatComponent', () => {
     fixture.detectChanges();
   };
 
-  it('Given_NewPage_When_Rendered_Then_ShowsGreetingAndStarterPromptsWithSendDisabled', () => {
+  it('Given_NewPage_When_Rendered_Then_ShowsGreetingWithoutSuggestedPromptsAndSendDisabled', () => {
     expect(assistantBubbles()[0]).toContain('Cu ce materie ai nevoie de ajutor');
-    expect(element().querySelectorAll('.chip').length).toBe(CHAT_STARTER_PROMPTS.length);
+    expect(element().querySelector('app-prompt-chips')).toBeNull();
     expect(element().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
   });
 
@@ -79,7 +78,6 @@ describe('TutorChatComponent', () => {
     expect(cards[0].textContent).toContain('120 RON');
     expect(cards[0].getAttribute('href')).toBe('/tutors/t-1');
     expect(component.draft()).toBe('');
-    expect(element().querySelector('.chip')).toBeNull();
   });
 
   it('Given_StudentAsksForAnotherTutor_When_NewSuggestionArrives_Then_ShowsItsCardInTheConversationAndListsAllInTheModal', () => {
@@ -142,15 +140,7 @@ describe('TutorChatComponent', () => {
     expect(element().querySelector('.typing')).toBeNull();
   });
 
-  it('Given_StarterPrompt_When_Clicked_Then_SendsIt', () => {
-    sendSpy.mockReturnValue(of(reply('Sigur.')));
-
-    element().querySelector<HTMLButtonElement>('.chip')!.click();
-
-    expect(sendSpy).toHaveBeenCalledWith([{ role: 'user', content: CHAT_STARTER_PROMPTS[0] }]);
-  });
-
-  it('Given_ServiceUnavailable_When_Sending_Then_ShowsServerMessageAndRestoresDraft', () => {
+  it('Given_ServiceUnavailable_When_Sending_Then_ShowsUnavailableMessageAndRestoresDraft', () => {
     sendSpy.mockReturnValue(
       throwError(() => new HttpErrorResponse({
         status: 503,
@@ -161,7 +151,7 @@ describe('TutorChatComponent', () => {
     component.send('Salut');
     fixture.detectChanges();
 
-    expect(element().querySelector('[role="alert"]')?.textContent).toContain('Asistentul nu este disponibil momentan.');
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain(CHAT_ERROR_MESSAGES.unavailable);
     expect(userBubbles()).toEqual([]);
     expect(component.draft()).toBe('Salut');
   });
@@ -198,7 +188,7 @@ describe('TutorChatComponent', () => {
     fixture.detectChanges();
 
     expect(component.conversationFull()).toBe(true);
-    expect(element().querySelector('[role="status"]')?.textContent).toContain('limita de mesaje');
+    expect(element().querySelector('[role="status"]')?.textContent).toContain('message limit');
     component.send('încă unul');
     expect(sendSpy).toHaveBeenCalledTimes(MAX_CHAT_MESSAGES / 2);
 

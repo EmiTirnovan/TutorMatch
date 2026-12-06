@@ -59,14 +59,14 @@ public class TutorChatQueryHandlerTests
     public async Task Given_ModelAsksForClarification_When_Handling_Then_ReturnsReplyWithoutSuggestions()
     {
         // Arrange
-        _chatClient.Replies("Pentru ce clasă ai nevoie de ajutor?");
+        _chatClient.Replies("Salut! Cu ce materie ai nevoie de ajutor?");
 
         // Act
-        var result = await CreateHandler().HandleAsync(Conversation(("User", "Am nevoie de ajutor la mate")));
+        var result = await CreateHandler().HandleAsync(Conversation(("User", "Salut")));
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Reply.Should().Be("Pentru ce clasă ai nevoie de ajutor?");
+        result.Value.Reply.Should().Be("Salut! Cu ce materie ai nevoie de ajutor?");
         result.Value.SuggestedTutors.Should().BeEmpty();
         _search.ReceivedQueries.Should().BeEmpty();
         _chatClient.ReceivedMessages.Should().HaveCount(1);
@@ -92,6 +92,80 @@ public class TutorChatQueryHandlerTests
             .Which.RequiredFunctionName.Should().Be(TutorChatQueryHandler.SearchToolName);
         _chatClient.ReceivedMessages[1].Should().NotContain(m => m.Text.Contains("Andrei Inventat"));
         _chatClient.ReceivedMessages[1][^1].Text.Should().Be(TutorChatQueryHandler.SearchRequiredReminder);
+    }
+
+    [Theory]
+    [InlineData("Îți recomand un tutor cu experiență la mate.")]
+    [InlineData("Ok, nu e problemă, voi căuta ceva potrivit!")]
+    public async Task Given_ModelAskedLastTurnOrPromisesARecommendation_When_ItDoesNotSearch_Then_RetriesWithSearchRequired(string firstReply)
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop")];
+        _chatClient
+            .Replies(firstReply)
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "prefer să nu spun" })
+            .Replies("Poți încerca **Ana Pop**, 80 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(
+            ("user", "Am nevoie de ajutor la mate"), ("assistant", "În ce clasă ești?"), ("user", "Prefer să nu spun")));
+
+        // Assert
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(MathTutorId);
+        _chatClient.ReceivedOptions[1]!.ToolMode.Should().BeOfType<RequiredChatToolMode>();
+        _search.ReceivedQueries.Single().Should().Contain("Am nevoie de ajutor la mate", "the subject comes from earlier student messages");
+    }
+
+    [Theory]
+    [InlineData("Perfect! Ce clasă ești? Așa pot alege mai bine.")]
+    [InlineData("Ai un buget pe oră?")]
+    [InlineData("Îți găsesc imediat pe cineva potrivit.")]
+    public async Task Given_FirstTurn_When_ModelAsksForLevelOrBudgetInsteadOfSearching_Then_RetriesWithSearchRequired(string firstReply)
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop")];
+        _chatClient
+            .Replies(firstReply)
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "mate" })
+            .Replies("Poți încerca **Ana Pop**, 80 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "Am nevoie de ajutor la mate")));
+
+        // Assert
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(MathTutorId);
+        _chatClient.ReceivedOptions[1]!.ToolMode.Should().BeOfType<RequiredChatToolMode>();
+    }
+
+    [Fact]
+    public async Task Given_TwoTutorsWithTheSameName_When_ReplyNamesThem_Then_OnlyTheBetterRankedGetsACard()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Emi Tirnovan"), Tutor(PhysicsTutorId, "Emi Tirnovan")];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "POO" })
+            .Replies("Poți începe cu **Emi Tirnovan**, 80 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "POO")));
+
+        // Assert
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(MathTutorId);
+    }
+
+    [Fact]
+    public async Task Given_PreviousReplyRecommendedATutor_When_StudentThanksWithoutSearchNeeded_Then_DoesNotForceASearch()
+    {
+        // Arrange
+        _chatClient.Replies("Cu plăcere! Spor la învățat.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(
+            ("user", "mate"), ("assistant", "Ana Pop, 80 lei/oră. Vrei alt tutor?"), ("user", "Nu, mersi")));
+
+        // Assert
+        result.Value.Reply.Should().Be("Cu plăcere! Spor la învățat.");
+        _chatClient.ReceivedMessages.Should().HaveCount(1);
     }
 
     [Fact]
@@ -142,7 +216,7 @@ public class TutorChatQueryHandlerTests
 
         // Act
         await CreateHandler().HandleAsync(Conversation(
-            ("user", "Salut"), ("assistant", "Bună! Cu ce te ajut?"), ("user", "Caut un tutore")));
+            ("user", "Salut"), ("assistant", "Bună!"), ("user", "Caut un tutore")));
 
         // Assert
         var sent = _chatClient.ReceivedMessages.Single();
@@ -167,7 +241,7 @@ public class TutorChatQueryHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Reply.Should().Be("Îți recomand pe Ana Pop.");
-        _search.ReceivedQueries.Should().Equal("algebră clasa a 9-a");
+        _search.ReceivedQueries.Should().Equal("algebră clasa a 9-a. Algebră, clasa a 9-a");
         result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(MathTutorId);
         result.Value.SuggestedTutors[0].Should().BeEquivalentTo(
             new SuggestedTutor(MathTutorId, "Ana Pop", 80m, ["Matematică"]));
@@ -222,8 +296,47 @@ public class TutorChatQueryHandlerTests
             ("user", "mate"), ("assistant", "Îți recomand pe Ana Pop."), ("user", "Vreau alt tutor")));
 
         // Assert
-        result.Value.Reply.Should().Contain("**Dan Ene**, 55.5 lei/oră").And.NotContain("Ion Inventat");
+        result.Value.Reply.Should().Contain("**Dan Ene** (predă Matematică), 55.5 lei/oră").And.NotContain("Ion Inventat");
         result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(PhysicsTutorId);
+    }
+
+    [Fact]
+    public async Task Given_NoExactMatch_When_ModelTurnsDownAllResults_Then_RecommendsClosestTutorWithSubjects()
+    {
+        // Arrange
+        _search.Results =
+        [
+            new SemanticSearchResultItem(MathTutorId, "Test Tutor", "", 50m, 0.6f, []),
+            new SemanticSearchResultItem(PhysicsTutorId, "Alex Popescu", "Bio.", 70m, 0.5f, ["Algoritmi", "C++"]),
+        ];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "OOP" })
+            .Replies("Nu am găsit niciun tutor potrivit pentru OOP.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "Vreau să învăț OOP")));
+
+        // Assert
+        result.Value.Reply.Should().Contain("**Alex Popescu** (predă Algoritmi, C++), 70 lei/oră");
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(PhysicsTutorId);
+    }
+
+    [Fact]
+    public async Task Given_ColdEmbeddingModel_When_FirstSearchFallsBackEmpty_Then_SearchesOnceMoreAndRecommends()
+    {
+        // Arrange
+        _search.EmptyKeywordFallbacks = 1;
+        _search.Results = [Tutor(MathTutorId, "Ana Pop")];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "sql" })
+            .Replies("Îți recomand pe **Ana Pop**, 80 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "vreau sql")));
+
+        // Assert
+        _search.ReceivedQueries.Should().HaveCount(2);
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(MathTutorId);
     }
 
     [Fact]

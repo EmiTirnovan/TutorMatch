@@ -20,7 +20,6 @@ import {
   MAX_CHAT_MESSAGE_LENGTH,
   SuggestedTutorDto
 } from '../../../../core/models/tutor-chat.models';
-import { PromptChipsComponent } from '../../../tutors/components/prompt-chips/prompt-chips.component';
 import { SuggestedTutorCardComponent } from '../suggested-tutor-card/suggested-tutor-card.component';
 import { SuggestedTutorsModalComponent } from '../suggested-tutors-modal/suggested-tutors-modal.component';
 
@@ -30,16 +29,10 @@ interface ChatEntry {
   tutors: SuggestedTutorDto[];
 }
 
-export const CHAT_STARTER_PROMPTS: readonly string[] = [
-  'Am examen la Algoritmi în anul 1',
-  'Nu înțeleg derivatele, sunt în clasa a 11-a',
-  'Mă pregătesc pentru bacalaureat la română',
-  'Caut ajutor la baze de date SQL'
-];
-
 export const CHAT_ERROR_MESSAGES = {
-  rateLimited: 'Ai trimis prea multe mesaje într-un minut. Așteaptă puțin și încearcă din nou.',
-  generic: 'Nu am putut trimite mesajul. Verifică conexiunea și încearcă din nou.'
+  rateLimited: 'You sent too many messages in a minute. Wait a moment and try again.',
+  unavailable: 'The assistant is unavailable right now. Please try again in a moment.',
+  generic: 'Your message could not be sent. Check your connection and try again.'
 } as const;
 
 /** Escapes HTML, then turns the model's **bold** markdown into <strong>; nothing else is rendered as markup. */
@@ -56,7 +49,7 @@ export function formatAssistantText(text: string): string {
 @Component({
   selector: 'app-tutor-chat',
   standalone: true,
-  imports: [FormsModule, PromptChipsComponent, SuggestedTutorCardComponent, SuggestedTutorsModalComponent],
+  imports: [FormsModule, SuggestedTutorCardComponent, SuggestedTutorsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tutor-chat.component.html',
   styleUrl: './tutor-chat.component.css'
@@ -66,7 +59,6 @@ export class TutorChatComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageLog = viewChild<ElementRef<HTMLElement>>('messageLog');
 
-  readonly starterPrompts = CHAT_STARTER_PROMPTS;
   readonly maxMessageLength = MAX_CHAT_MESSAGE_LENGTH;
   readonly formatAssistantText = formatAssistantText;
 
@@ -159,9 +151,9 @@ export class TutorChatComponent {
       if (error.status === 429) {
         return CHAT_ERROR_MESSAGES.rateLimited;
       }
-      const description = (error.error as { description?: unknown } | null)?.description;
-      if (typeof description === 'string' && description) {
-        return description;
+      // The API words its errors in Romanian; the page around the chat is in English.
+      if (error.status === 503) {
+        return CHAT_ERROR_MESSAGES.unavailable;
       }
     }
     return CHAT_ERROR_MESSAGES.generic;

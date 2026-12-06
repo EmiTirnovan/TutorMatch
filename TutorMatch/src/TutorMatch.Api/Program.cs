@@ -13,6 +13,7 @@ using Microsoft.OpenApi;
 using TutorMatch.Api.Domain.Common;
 using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Domain.Tutors;
+using TutorMatch.Api.Domain.Tutors.Events;
 using TutorMatch.Api.Domain.Users;
 using TutorMatch.Api.Features;
 using TutorMatch.Api.Features.Auth;
@@ -283,6 +284,22 @@ public class Program
         var embeddingSubscription = TutorSavedNotificationHandler.RegisterSubscriber(
             app.Services.GetRequiredService<IServiceScopeFactory>());
         app.Lifetime.ApplicationStopping.Register(embeddingSubscription.Dispose);
+
+        // Tutors saved while Ollama was off never got an embedding, so semantic search and the chat cannot find them.
+        // Only the launch profiles turn this on: test hosts share one in-memory database and must not get background writes.
+        if (app.Configuration.GetValue<bool>("Ollama:BackfillMissingEmbeddingsOnStartup"))
+        {
+            using var scope = app.Services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<TutorMatchDbContext>();
+            var tutorsWithoutEmbedding = dbContext.Tutors
+                .Where(t => !dbContext.TutorEmbeddings.Any(e => e.TutorId == t.Id))
+                .Select(t => t.Id)
+                .ToList();
+            foreach (var tutorId in tutorsWithoutEmbedding)
+            {
+                TutorSavedNotification.Publish(new TutorSavedNotification(tutorId, string.Empty, []));
+            }
+        }
 
         app.Run();
 

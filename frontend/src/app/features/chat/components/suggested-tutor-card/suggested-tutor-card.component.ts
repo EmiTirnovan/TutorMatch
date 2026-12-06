@@ -21,9 +21,9 @@ export function initials(name: string): string {
       <span class="card-avatar" aria-hidden="true">{{ initials() }}</span>
       <span class="card-info">
         <strong class="card-name">{{ tutor().name }}</strong>
-        <span class="card-meta">{{ tutor().hourlyRate }} RON / oră @if (tutor().subjects.length) { · {{ tutor().subjects.join(', ') }} }</span>
+        <span class="card-meta">{{ tutor().hourlyRate }} RON / hour @if (tutor().subjects.length) { · {{ tutor().subjects.join(', ') }} }</span>
       </span>
-      <span class="card-cta" aria-hidden="true">Profil →</span>
+      <span class="card-cta" aria-hidden="true">Profile →</span>
     </a>
   `,
   styleUrl: './suggested-tutor-card.component.css'

@@ -28,10 +28,10 @@ import { SuggestedTutorCardComponent } from '../suggested-tutor-card/suggested-t
         (keydown)="onKeydown($event)"
       >
         <div class="modal-header">
-          <h2 id="suggested-tutors-title">Tutori recomandați</h2>
-          <button type="button" class="btn-close" aria-label="Închide" (click)="closed.emit()">&times;</button>
+          <h2 id="suggested-tutors-title">Recommended tutors</h2>
+          <button type="button" class="btn-close" aria-label="Close" (click)="closed.emit()">&times;</button>
         </div>
-        <p class="text-muted modal-hint">Toți tutorii pe care ți i-a propus asistentul în această conversație, cei mai recenți primii.</p>
+        <p class="text-muted modal-hint">Every tutor the assistant suggested in this conversation, most recent first.</p>
         <ul class="tutor-list">
           @for (tutor of tutors(); track tutor.tutorId) {
             <li><app-suggested-tutor-card [tutor]="tutor" /></li>

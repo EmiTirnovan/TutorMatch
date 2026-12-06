@@ -9,12 +9,17 @@ public sealed class FakeSemanticSearchHandler : IQueryHandler<SemanticSearchQuer
     public List<string> ReceivedQueries { get; } = [];
     public IReadOnlyList<SemanticSearchResultItem> Results { get; set; } = [];
 
+    /// <summary>How many first calls answer like a cold embedding model: an empty keyword fallback.</summary>
+    public int EmptyKeywordFallbacks { get; set; }
+
     public Task<Result<SemanticSearchResponse>> HandleAsync(
         SemanticSearchQuery query,
         CancellationToken cancellationToken = default)
     {
         ReceivedQueries.Add(query.Query);
-        return Task.FromResult(Result<SemanticSearchResponse>.Success(
-            new SemanticSearchResponse(Results, SemanticSearchQueryHandler.ModeSemantic)));
+        var response = ReceivedQueries.Count <= EmptyKeywordFallbacks
+            ? new SemanticSearchResponse([], SemanticSearchQueryHandler.ModeKeyword)
+            : new SemanticSearchResponse(Results, SemanticSearchQueryHandler.ModeSemantic);
+        return Task.FromResult(Result<SemanticSearchResponse>.Success(response));
     }
 }

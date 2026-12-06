@@ -3,13 +3,13 @@
     <div>
       <span class="badge badge-primary">AI</span>
       <h1>Tutor assistant</h1>
-      <p class="text-muted">Spune-i asistentului ce te încurcă, iar el îți recomandă tutorii potriviți.</p>
+      <p class="text-muted">Tell the assistant what you are struggling with and it will recommend the right tutors.</p>
     </div>
     @if (entries().length) {
       <div class="header-actions">
         @if (allSuggestions().length) {
           <button type="button" class="btn btn-secondary" aria-haspopup="dialog" (click)="suggestionsOpen.set(true)">
-            Tutori recomandați ({{ allSuggestions().length }})
+            Recommended tutors ({{ allSuggestions().length }})
           </button>
         }
         <button type="button" class="btn btn-secondary" (click)="reset()" [disabled]="sending()">
@@ -22,7 +22,7 @@
   <div class="card chat-card">
     <div #messageLog class="message-log" role="log" aria-live="polite" aria-label="Conversation">
       <div class="message message-assistant">
-        <!-- Kept on one line: .bubble uses pre-wrap, so template indentation would show. -->
+        <!-- The assistant speaks Romanian, so its greeting does too. Kept on one line: .bubble uses pre-wrap, so template indentation would show. -->
         <div class="bubble">Salut! Cu ce materie ai nevoie de ajutor și la ce nivel ești (de exemplu clasa a 10-a sau anul 2 de facultate)?</div>
       </div>
 
@@ -31,7 +31,7 @@
           @if (entry.role === 'assistant') {
             <div class="bubble" [innerHTML]="formatAssistantText(entry.content)"></div>
             @if (entry.tutors.length) {
-              <div class="message-tutors" aria-label="Tutori recomandați">
+              <div class="message-tutors" aria-label="Recommended tutors">
                 @for (tutor of entry.tutors; track tutor.tutorId) {
                   <app-suggested-tutor-card [tutor]="tutor" />
                 }
@@ -45,16 +45,12 @@
 
       @if (sending()) {
         <div class="message message-assistant">
-          <div class="bubble typing" aria-label="Asistentul scrie">
+          <div class="bubble typing" aria-label="The assistant is typing">
             <span></span><span></span><span></span>
           </div>
         </div>
       }
     </div>
-
-    @if (!entries().length) {
-      <app-prompt-chips class="starter-chips" [prompts]="starterPrompts" [disabled]="sending()" (promptSelected)="send($event)" />
-    }
 
     @if (error()) {
       <div class="alert alert-danger" role="alert">{{ error() }}</div>
@@ -62,7 +58,7 @@
 
     @if (conversationFull()) {
       <div class="alert alert-warning" role="status">
-        Conversația a ajuns la limita de mesaje. Începe una nouă ca să continui.
+        This conversation has reached the message limit. Start a new one to continue.
       </div>
     }
 
@@ -72,7 +68,7 @@
         id="chat-input"
         class="form-control"
         rows="2"
-        placeholder="Scrie un mesaj… (Enter trimite, Shift+Enter rând nou)"
+        placeholder="Type a message… (Enter to send, Shift+Enter for a new line)"
         [maxlength]="maxMessageLength"
         [ngModel]="draft()"
         (ngModelChange)="draft.set($event)"
