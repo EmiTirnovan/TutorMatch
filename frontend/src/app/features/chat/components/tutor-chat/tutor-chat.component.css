@@ -164,3 +164,76 @@
     width: 90%;
   }
 }
+
+/* Panel layout (inside the floating assistant): fill the panel, log takes the free height. */
+:host(.compact) {
+  display: block;
+  height: 100%;
+}
+
+:host(.compact) .chat-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: none;
+}
+
+:host(.compact) .chat-header {
+  margin-bottom: 0.5rem;
+}
+
+:host(.compact) .header-actions .btn {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8125rem;
+}
+
+:host(.compact) .chat-card {
+  flex: 1;
+  min-height: 0;
+  gap: 0.75rem;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+
+:host(.compact) .message-log,
+:host(.compact) .inline-suggestions {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  overflow-y: auto;
+}
+
+:host(.compact) .bubble {
+  max-width: 88%;
+  font-size: 0.875rem;
+}
+
+:host(.compact) .message-tutors {
+  width: 92%;
+}
+
+:host(.compact) .composer textarea {
+  resize: none;
+}
+
+.inline-suggestions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.inline-suggestions-header h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.tutor-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

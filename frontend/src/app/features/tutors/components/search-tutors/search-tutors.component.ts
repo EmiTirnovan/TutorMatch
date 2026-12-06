@@ -6,6 +6,7 @@ import {
   TutorFilterCriteria,
   TutorSearchItem
 } from '../../../../core/models/tutor-search.models';
+import { AiChatWidgetComponent } from '../../../chat/components/ai-chat-widget/ai-chat-widget.component';
 import { SemanticSearchService } from '../../../../core/services/semantic-search.service';
 import { TutorService } from '../../../../core/services/tutor.service';
 import { EvaluationDashboardComponent } from '../evaluation-dashboard/evaluation-dashboard.component';
@@ -21,6 +22,7 @@ export const SEARCH_PAGE_SIZE = 6;
   selector: 'app-search-tutors',
   standalone: true,
   imports: [
+    AiChatWidgetComponent,
     TutorFilterBarComponent,
     TutorCardComponent,
     SemanticSearchBarComponent,

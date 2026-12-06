@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   viewChild
 } from '@angular/core';
@@ -55,12 +56,16 @@ export function formatAssistantText(text: string): string {
   imports: [FormsModule, SuggestedTutorCardComponent, SuggestedTutorsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tutor-chat.component.html',
-  styleUrl: './tutor-chat.component.css'
+  styleUrl: './tutor-chat.component.css',
+  host: { '[class.compact]': 'compact()' }
 })
 export class TutorChatComponent {
   private readonly chatService = inject(TutorChatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageLog = viewChild<ElementRef<HTMLElement>>('messageLog');
+
+  /** Panel layout: no page heading, fills its container, and lists the recommended tutors inline instead of in a modal. */
+  readonly compact = input(false);
 
   readonly maxMessageLength = MAX_CHAT_MESSAGE_LENGTH;
   readonly formatAssistantText = formatAssistantText;
@@ -144,6 +149,13 @@ export class TutorChatComponent {
       event.preventDefault();
       this.send();
     }
+  }
+
+  /** Escape on the inline tutor list goes back to the conversation instead of closing the whole panel. */
+  closeInlineSuggestions(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.suggestionsOpen.set(false);
   }
 
   reset(): void {

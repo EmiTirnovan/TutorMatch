@@ -1,0 +1,111 @@
+.ai-chat-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--accent-600);
+  color: #fff;
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.ai-chat-fab:hover,
+.ai-chat-fab:focus-visible {
+  background: var(--accent-500);
+  transform: translateY(-2px);
+}
+
+.ai-chat-fab:focus-visible {
+  outline: 3px solid var(--accent-100);
+  outline-offset: 2px;
+}
+
+.ai-chat-fab-tooltip {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-900);
+  color: #fff;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.ai-chat-fab:hover .ai-chat-fab-tooltip,
+.ai-chat-fab:focus-visible .ai-chat-fab-tooltip {
+  opacity: 1;
+}
+
+.chat-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 96px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 32px));
+  height: min(600px, calc(100dvh - 120px));
+  padding: 1rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.panel-header h2 {
+  font-size: 1.125rem;
+  margin: 0;
+}
+
+.btn-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--slate-400);
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.btn-close:hover {
+  color: var(--primary-900);
+}
+
+.panel-chat {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-fab {
+    transition: none;
+  }
+}
+
+/* On a phone the panel takes the whole screen; the button stays on top to close it. */
+@media (max-width: 600px) {
+  .chat-panel {
+    inset: 0;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    padding-bottom: 88px;
+  }
+}
