@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { SearchMode } from '../../../../core/models/semantic-search.models';
 import {
@@ -35,6 +36,7 @@ export const SEARCH_PAGE_SIZE = 6;
 export class SearchTutorsComponent implements OnInit, OnDestroy {
   private readonly tutorService = inject(TutorService);
   private readonly semanticSearchService = inject(SemanticSearchService);
+  private readonly route = inject(ActivatedRoute);
   private searchSubscription?: Subscription;
 
   readonly criteria = signal<TutorFilterCriteria>(DEFAULT_FILTER_CRITERIA);
@@ -62,6 +64,12 @@ export class SearchTutorsComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    const initialQuery = this.route.snapshot.queryParamMap.get('q')?.trim();
+    if (initialQuery) {
+      this.semanticQuery.set(initialQuery);
+      this.onSemanticSearch(initialQuery);
+      return;
+    }
     this.loadTutors();
   }
 

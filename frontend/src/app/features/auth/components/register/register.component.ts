@@ -16,7 +16,7 @@ import {
   ValidatorFn,
   Validators
 } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 
 export const passwordMatchValidator: ValidatorFn = (
@@ -32,6 +32,10 @@ export const passwordMatchValidator: ValidatorFn = (
   return password === confirmPassword ? null : { passwordMismatch: true };
 };
 
+/** Initial role from the `role` query param; anything other than `tutor` means student. */
+const initialRoleFrom = (param: string | null): 'Student' | 'Tutor' =>
+  param?.trim().toLowerCase() === 'tutor' ? 'Tutor' : 'Student';
+
 @Component({
   selector: 'app-register',
   standalone: true,
@@ -42,6 +46,7 @@ export const passwordMatchValidator: ValidatorFn = (
 export class RegisterComponent implements AfterViewInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly googleBtn = viewChild<ElementRef<HTMLElement>>('googleBtn');
   readonly isLoading = signal(false);
@@ -53,7 +58,10 @@ export class RegisterComponent implements AfterViewInit {
       email: new FormControl('', [Validators.required, Validators.email]),
       password: new FormControl('', [Validators.required, Validators.minLength(6)]),
       confirmPassword: new FormControl('', [Validators.required]),
-      role: new FormControl<'Student' | 'Tutor'>('Student', [Validators.required])
+      role: new FormControl<'Student' | 'Tutor'>(
+        initialRoleFrom(this.route.snapshot.queryParamMap.get('role')),
+        [Validators.required]
+      )
     },
     { validators: passwordMatchValidator }
   );
