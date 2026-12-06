@@ -28,7 +28,7 @@ describe('SessionService', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('Given_BookingRequest_When_Booking_Then_PostsToSessionsWithStudentHeader', () => {
+  it('Given_BookingRequest_When_Booking_Then_PostsToSessionsWithoutClientStudentHeader', () => {
     const request: BookSessionRequest = {
       tutorId: 'tutor-1',
       startTime: session.startTime,
@@ -42,7 +42,7 @@ describe('SessionService', () => {
 
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(request);
-    expect(req.request.headers.get('X-Student-Id')).toBe('student-1');
+    expect(req.request.headers.has('X-Student-Id')).toBe(false);
     expect(result).toEqual(session);
   });
 

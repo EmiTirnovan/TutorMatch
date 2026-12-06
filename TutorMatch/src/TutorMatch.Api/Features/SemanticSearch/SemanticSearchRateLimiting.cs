@@ -38,8 +38,14 @@ public static class SemanticSearchRateLimiting
                         ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                 }
 
+                var isAuthRequest = context.HttpContext.Request.Path.StartsWithSegments("/api/auth");
+                var code = isAuthRequest ? "Auth.RateLimited" : RejectionCode;
+                var description = isAuthRequest
+                    ? "Prea multe incercari de autentificare intr-un minut. Incearca din nou peste cateva secunde."
+                    : RejectionDescription;
+
                 await context.HttpContext.Response.WriteAsJsonAsync(
-                    new { Code = RejectionCode, Description = RejectionDescription },
+                    new { Code = code, Description = description },
                     cancellationToken);
             };
 

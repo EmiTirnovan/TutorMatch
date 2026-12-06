@@ -15,14 +15,14 @@ public static class UpdateTutorEndpoint
     public static IEndpointRouteBuilder MapUpdateTutor(this IEndpointRouteBuilder group)
     {
         group.MapPut("/{id:guid}", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Tutor"))
             .WithSummary("Update a tutor profile")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)
             .ProducesErrors(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict);
 
         group.MapPut("/{id:guid}/profile", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Tutor"))
             .WithSummary("Update a tutor profile (alias)")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)

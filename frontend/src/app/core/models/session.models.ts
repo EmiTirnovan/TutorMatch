@@ -1,9 +1,3 @@
-// Seeded demo identities matching real database rows in tutormatch.db.
-export const DEMO_STUDENT_ID = '23a81600-7740-49c2-9de8-ad86816f5291';
-export const DEMO_TUTOR_ID = '35ee570a-c31c-4ff7-b77d-ccce19e81d2e';
-export const DEMO_STUDENT_NAME = 'Alex Radu';
-export const DEMO_TUTOR_NAME = 'Emi Tirnovan';
-
 export enum SessionStatus {
   Booked = 0,
   Cancelled = 1,

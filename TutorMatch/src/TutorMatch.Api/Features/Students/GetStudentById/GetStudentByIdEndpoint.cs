@@ -15,7 +15,7 @@ public static class GetStudentByIdEndpoint
     public static IEndpointRouteBuilder MapGetStudentById(this IEndpointRouteBuilder group)
     {
         group.MapGet("/{id:guid}", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Student"))
             .WithSummary("Get student profile by ID")
             .WithDescription("Retrieves the student's profile information.")
             .Produces<GetStudentByIdResponse>(StatusCodes.Status200OK)

@@ -161,4 +161,59 @@ public class SecurityHardeningTests : IDisposable
         response.Headers.TryGetValues("Referrer-Policy", out var referrer).Should().BeTrue();
         referrer.Should().Contain("strict-origin-when-cross-origin");
     }
+
+    [Fact]
+    public async Task Given_StudentRoleJwt_When_CallingTutorOnlyEndpoint_Then_ReturnsForbidden()
+    {
+        var studentId = Guid.NewGuid();
+        var token = GenerateTokenFor(studentId, "student@test.com", "Student");
+
+        using var req = new HttpRequestMessage(HttpMethod.Put, $"/api/v2/tutors/{studentId}/availability")
+        {
+            Content = JsonContent.Create(new { Availability = Array.Empty<object>() })
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(req);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Given_TutorRoleJwt_When_CallingStudentOnlyBookingEndpoint_Then_ReturnsForbidden()
+    {
+        var tutorId = Guid.NewGuid();
+        var token = GenerateTokenFor(tutorId, "tutor@test.com", "Tutor");
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v2/sessions")
+        {
+            Content = JsonContent.Create(new
+            {
+                TutorId = Guid.NewGuid(),
+                StartTime = DateTime.UtcNow.AddDays(1),
+                EndTime = DateTime.UtcNow.AddDays(1).AddHours(1)
+            })
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(req);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public void Given_DisallowedHtmlOrScriptInput_When_CreatingDomainEntities_Then_ThrowsArgumentException()
+    {
+        var xssPayload = "<script>alert('xss')</script>";
+
+        Action createUser = () => new User(Guid.NewGuid(), "a@b.com", "hash", xssPayload, "Student");
+        Action createStudent = () => new Student(Guid.NewGuid(), xssPayload, "a@b.com");
+        Action createTutor = () => new Tutor("Valid Name", "t@b.com", xssPayload, 50m);
+        Action createRating = () => new Rating(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 5, "<img src=x onerror=alert(1)>");
+
+        createUser.Should().Throw<ArgumentException>();
+        createStudent.Should().Throw<ArgumentException>();
+        createTutor.Should().Throw<ArgumentException>();
+        createRating.Should().Throw<ArgumentException>();
+    }
 }

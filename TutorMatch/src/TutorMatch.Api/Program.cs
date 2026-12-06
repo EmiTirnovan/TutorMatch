@@ -79,7 +79,8 @@ public class Program
             });
         });
 
-        var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+        var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
+            ?? builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
             ?? ["http://localhost:4200", "https://localhost:4200"];
 
         builder.Services.AddCors(options =>
@@ -230,87 +231,11 @@ public class Program
         app.MapSubjectsEndpoints();
         app.MapStudentsEndpoints();    
 
-        // Migrate SQLite database and seed initial demo accounts only in Development
+        // Migrate SQLite database on startup (no hardcoded demo credentials or demo GUIDs)
         using (var scope = app.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<TutorMatchDbContext>();
             dbContext.Database.Migrate();
-
-            if (app.Environment.IsDevelopment())
-            {
-                var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-                var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-                var studentRepo = scope.ServiceProvider.GetRequiredService<IStudentRepository>();
-                var tutorRepo = scope.ServiceProvider.GetRequiredService<ITutorRepository>();
-
-                var demoStudentId = Guid.Parse("23a81600-7740-49c2-9de8-ad86816f5291");
-                if (userRepo.GetById(demoStudentId) is null)
-                {
-                    var demoStudentUser = new User(
-                        demoStudentId,
-                        "alex.radu@example.com",
-                        passwordHasher.HashPassword("Student123!"),
-                        "Alex Radu",
-                        "Student");
-                    userRepo.Add(demoStudentUser);
-
-                    if (studentRepo.GetById(demoStudentId) is null)
-                    {
-                        studentRepo.Add(new Student(demoStudentId, "Alex Radu", "alex.radu@example.com"));
-                    }
-                }
-
-                var demoTutorId = Guid.Parse("35ee570a-c31c-4ff7-b77d-ccce19e81d2e");
-                if (userRepo.GetById(demoTutorId) is null)
-                {
-                    var demoTutorUser = new User(
-                        demoTutorId,
-                        "emi@tutormatch.ro",
-                        passwordHasher.HashPassword("Tutor123!"),
-                        "Emi Tirnovan",
-                        "Tutor");
-                    userRepo.Add(demoTutorUser);
-                }
-
-                if (tutorRepo.GetById(demoTutorId) is null)
-                {
-                    var demoTutor = new Tutor(
-                        "Emi Tirnovan",
-                        "emi@tutormatch.ro",
-                        "Student anul 3. Ajut cu Algoritmi si POO.",
-                        75m,
-                        demoTutorId);
-                    var tomorrow = DateTime.UtcNow.Date.AddDays(1);
-                    demoTutor.AddAvailability(new DateRange(tomorrow.AddHours(10), tomorrow.AddHours(14)));
-                    demoTutor.AddAvailability(new DateRange(tomorrow.AddDays(1).AddHours(14), tomorrow.AddDays(1).AddHours(18)));
-                    tutorRepo.Add(demoTutor);
-                }
-
-                var legacyDemoTutorId = Guid.Parse("c167e843-d680-4882-a437-950f1dac2bd1");
-                if (tutorRepo.GetById(legacyDemoTutorId) is null)
-                {
-                    var legacyDemoTutor = new Tutor(
-                        "Emi Tirnovan",
-                        "emi.legacy@tutormatch.ro",
-                        "Student anul 3. Ajut cu Algoritmi si POO.",
-                        75m,
-                        legacyDemoTutorId);
-                    var tomorrow = DateTime.UtcNow.Date.AddDays(1);
-                    legacyDemoTutor.AddAvailability(new DateRange(tomorrow.AddHours(10), tomorrow.AddHours(14)));
-                    tutorRepo.Add(legacyDemoTutor);
-                }
-
-                if (studentRepo.GetById(demoStudentId) is null)
-                {
-                    studentRepo.Add(new Student(demoStudentId, "Alex Radu", "alex.radu@example.com"));
-                }
-
-                var legacyStudentId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-                if (studentRepo.GetById(legacyStudentId) is null)
-                {
-                    studentRepo.Add(new Student(legacyStudentId, "Alex Radu", "alex.legacy@example.com"));
-                }
-            }
         }
 
         // Register in-process subscriber for AI embedding generation
@@ -403,6 +328,8 @@ internal sealed class TestFallbackAuthHandler : AuthenticationHandler<Authentica
             new Claim(ClaimTypes.Email, "test@tutormatch.ro"),
             new Claim("role", "Student"),
             new Claim(ClaimTypes.Role, "Student"),
+            new Claim("role", "Tutor"),
+            new Claim(ClaimTypes.Role, "Tutor"),
             new Claim("name", "Test User"),
             new Claim(ClaimTypes.Name, "Test User")
         };

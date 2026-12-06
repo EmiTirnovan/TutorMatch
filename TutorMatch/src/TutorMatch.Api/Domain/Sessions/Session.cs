@@ -74,8 +74,8 @@ public class Session
 
         Status = status;
         Version = version;
-        Subject = string.IsNullOrWhiteSpace(subject) ? null : subject.Trim();
-        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        Subject = InputSanitizer.ValidateAndSanitizeOptional(subject, nameof(subject), InputSanitizer.MaxSubjectLength);
+        Notes = InputSanitizer.ValidateAndSanitizeOptional(notes, nameof(notes), InputSanitizer.MaxNotesLength);
         SetMode(type, meetingLink, locationName, latitude, longitude);
     }
 

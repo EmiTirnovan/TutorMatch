@@ -15,7 +15,7 @@ public static class UpdateStudentProfileEndpoint
     public static IEndpointRouteBuilder MapUpdateStudentProfile(this IEndpointRouteBuilder group)
     {
         group.MapPut("/{id:guid}", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Student"))
             .WithSummary("Update a student profile")
             .WithDescription("Updates the personal profile details for an existing student.")
             .Produces(StatusCodes.Status204NoContent)
@@ -23,7 +23,7 @@ public static class UpdateStudentProfileEndpoint
             .ProducesErrors(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
 
         group.MapPut("/{id:guid}/profile", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Student"))
             .WithSummary("Update a student profile (alias)")
             .WithDescription("Updates the personal profile details for an existing student.")
             .Produces(StatusCodes.Status204NoContent)

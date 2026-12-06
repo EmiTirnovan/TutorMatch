@@ -22,7 +22,7 @@ public static class UpdateAvailabilityEndpoint
             .ProducesErrors(StatusCodes.Status404NotFound);
 
         group.MapPut("/{id:guid}/availability", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Tutor"))
             .WithSummary("Replace a tutor's availability")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)

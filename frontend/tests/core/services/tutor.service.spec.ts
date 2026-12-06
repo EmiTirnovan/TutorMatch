@@ -168,12 +168,12 @@ describe('TutorService', () => {
     expect(req.request.params.has('minRating')).toBe(false);
     req.flush({ tutors: [], totalCount: 0, page: 1, pageSize: 6, mode: 'keyword' });
   });
-  it('Given_RatingRequest_When_RatingSession_Then_PostsScoreWithStudentHeader', () => {
+  it('Given_RatingRequest_When_RatingSession_Then_PostsScoreWithoutClientStudentHeader', () => {
     service.rateSession('tutor-1', 'session-1', 'student-1', { score: 4, notes: 'Clear explanations' }).subscribe();
 
     const req = httpMock.expectOne('/api/tutors/tutor-1/sessions/session-1/rate');
     expect(req.request.method).toBe('POST');
-    expect(req.request.headers.get('X-Student-Id')).toBe('student-1');
+    expect(req.request.headers.has('X-Student-Id')).toBe(false);
     expect(req.request.body).toEqual({ score: 4, notes: 'Clear explanations' });
     req.flush(null);
   });

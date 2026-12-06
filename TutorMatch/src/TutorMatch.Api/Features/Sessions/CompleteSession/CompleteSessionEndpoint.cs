@@ -16,7 +16,7 @@ public static class CompleteSessionEndpoint
     public static IEndpointRouteBuilder MapCompleteSession(this IEndpointRouteBuilder group)
     {
         group.MapPost("/{id:guid}/complete", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Tutor"))
             .WithSummary("Mark a session as completed")
             .WithDescription("Only the session's tutor can complete it.")
             .Produces(StatusCodes.Status204NoContent)

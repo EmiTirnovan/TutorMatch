@@ -15,7 +15,7 @@ public static class DeleteTutorEndpoint
     public static IEndpointRouteBuilder MapDeleteTutor(this IEndpointRouteBuilder group)
     {
         group.MapDelete("/{id:guid}", HandleAsync)
-            .RequireAuthorization()
+            .RequireAuthorization(policy => policy.RequireRole("Tutor"))
             .WithSummary("Delete a tutor")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)

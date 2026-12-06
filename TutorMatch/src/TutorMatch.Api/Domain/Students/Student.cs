@@ -27,14 +27,14 @@ public class Student
         ArgumentException.ThrowIfNullOrWhiteSpace(email, nameof(email));
 
         Id = id;
-        Name = name.Trim();
+        Name = InputSanitizer.ValidateAndSanitizeRequired(name, nameof(name), InputSanitizer.MaxNameLength);
         Email = email.Trim();
     }
 
     public void UpdateProfile(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name, nameof(name));
-        Name = name.Trim();
+        Name = InputSanitizer.ValidateAndSanitizeRequired(name, nameof(name), InputSanitizer.MaxNameLength);
     }
 
     public Session BookSession(
