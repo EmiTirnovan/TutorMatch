@@ -1,0 +1,110 @@
+<section class="chat-page" [class.container]="!compact()">
+  @if (!compact() || entries().length) {
+  <header class="chat-header">
+    @if (!compact()) {
+      <div>
+        <span class="badge badge-primary">AI</span>
+        <h1>Tutor assistant</h1>
+        <p class="text-muted">Tell the assistant what you are struggling with and it will recommend the right tutors.</p>
+      </div>
+    }
+    @if (entries().length) {
+      <div class="header-actions">
+        @if (allSuggestions().length) {
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [attr.aria-haspopup]="compact() ? null : 'dialog'"
+            [attr.aria-expanded]="compact() ? suggestionsOpen() : null"
+            (click)="suggestionsOpen.set(!compact() || !suggestionsOpen())"
+          >
+            Recommended tutors ({{ allSuggestions().length }})
+          </button>
+        }
+        <button type="button" class="btn btn-secondary" (click)="reset()" [disabled]="sending()">
+          New conversation
+        </button>
+      </div>
+    }
+  </header>
+  }
+
+  <div class="card chat-card">
+    @if (compact() && suggestionsOpen()) {
+      <div class="inline-suggestions" (keydown.escape)="closeInlineSuggestions($event)">
+        <div class="inline-suggestions-header">
+          <h3>Recommended tutors</h3>
+          <button type="button" class="btn btn-secondary" (click)="suggestionsOpen.set(false)">Back to chat</button>
+        </div>
+        <ul class="tutor-list">
+          @for (tutor of allSuggestions(); track tutor.tutorId) {
+            <li><app-suggested-tutor-card [tutor]="tutor" /></li>
+          }
+        </ul>
+      </div>
+    } @else {
+    <div #messageLog class="message-log" role="log" aria-live="polite" aria-label="Conversation">
+      <div class="message message-assistant">
+        <!-- The assistant speaks Romanian, so its greeting does too. Kept on one line: .bubble uses pre-wrap, so template indentation would show. -->
+        <div class="bubble">Salut! Cu ce materie ai nevoie de ajutor și la ce nivel ești (de exemplu clasa a 10-a sau anul 2 de facultate)?</div>
+      </div>
+
+      @for (entry of entries(); track $index) {
+        <div class="message" [class.message-user]="entry.role === 'user'" [class.message-assistant]="entry.role === 'assistant'">
+          @if (entry.role === 'assistant') {
+            <div class="bubble" [innerHTML]="formatAssistantText(entry.content)"></div>
+            @if (entry.tutors.length) {
+              <div class="message-tutors" aria-label="Recommended tutors">
+                @for (tutor of entry.tutors; track tutor.tutorId) {
+                  <app-suggested-tutor-card [tutor]="tutor" />
+                }
+              </div>
+            }
+          } @else {
+            <div class="bubble">{{ entry.content }}</div>
+          }
+        </div>
+      }
+
+      @if (sending()) {
+        <div class="message message-assistant">
+          <div class="bubble typing" aria-label="The assistant is typing">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      }
+    </div>
+    }
+
+    @if (error()) {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+
+    @if (conversationFull()) {
+      <div class="alert alert-warning" role="status">
+        This conversation has reached the message limit. Start a new one to continue.
+      </div>
+    }
+
+    <form class="composer" (ngSubmit)="send()">
+      <label for="chat-input" class="visually-hidden">Message</label>
+      <textarea
+        id="chat-input"
+        class="form-control"
+        rows="2"
+        placeholder="Type a message… (Enter to send, Shift+Enter for a new line)"
+        [maxlength]="maxMessageLength"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event)"
+        name="draft"
+        [disabled]="conversationFull()"
+        (keydown)="onKeydown($event)"
+      ></textarea>
+      <button type="submit" class="btn btn-accent" [disabled]="!canSend()">Send</button>
+    </form>
+  </div>
+
+  @if (suggestionsOpen() && !compact()) {
+    <app-suggested-tutors-modal [tutors]="allSuggestions()" (closed)="suggestionsOpen.set(false)" />
+  }
+</section>

@@ -9,6 +9,7 @@ import {
   LoginRequest,
   RegisterRequest
 } from '../models/auth.models';
+import { chatStorageKey } from '../models/tutor-chat.models';
 import { environment } from '../../../environments/environment';
 
 const TOKEN_KEY = 'tutormatch_token';
@@ -55,6 +56,10 @@ export class AuthService {
     try {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem('tutor_match_my_tutor_id');
+      const userId = this.currentUser()?.id;
+      if (userId) {
+        localStorage.removeItem(chatStorageKey(userId));
+      }
     } catch {
       // ignore
     }
