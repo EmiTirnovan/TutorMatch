@@ -23,3 +23,8 @@ export const MAX_CHAT_MESSAGES = 20;
 
 /** Mirrors the API's default TutorChat:MaxMessageLength. */
 export const MAX_CHAT_MESSAGE_LENGTH = 1000;
+
+/** localStorage key holding a user's ongoing chat, so it survives navigation and reloads until "New chat" or logout. */
+export function chatStorageKey(userId: string): string {
+  return `tutormatch_chat_${userId}`;
+}

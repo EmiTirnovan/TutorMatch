@@ -5,6 +5,7 @@ import {
   ElementRef,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   signal,
   viewChild
@@ -13,8 +14,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { TutorChatService } from '../../../../core/services/tutor-chat.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import {
   ChatMessageDto,
+  chatStorageKey,
   ChatRole,
   MAX_CHAT_MESSAGES,
   MAX_CHAT_MESSAGE_LENGTH,
@@ -62,7 +65,9 @@ export class TutorChatComponent {
   readonly maxMessageLength = MAX_CHAT_MESSAGE_LENGTH;
   readonly formatAssistantText = formatAssistantText;
 
-  readonly entries = signal<ChatEntry[]>([]);
+  private readonly userId = inject(AuthService).currentUser()?.id ?? null;
+
+  readonly entries = signal<ChatEntry[]>(this.loadEntries());
   readonly draft = signal('');
   readonly sending = signal(false);
   readonly error = signal<string | null>(null);
@@ -88,6 +93,8 @@ export class TutorChatComponent {
   );
 
   constructor() {
+    effect(() => this.saveEntries(this.entries()));
+
     // Keep the newest message (or the typing indicator) in view.
     afterRenderEffect(() => {
       this.entries();
@@ -144,6 +151,33 @@ export class TutorChatComponent {
     this.suggestionsOpen.set(false);
     this.draft.set('');
     this.error.set(null);
+  }
+
+  private loadEntries(): ChatEntry[] {
+    if (!this.userId) {
+      return [];
+    }
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(chatStorageKey(this.userId)) ?? '[]');
+      return Array.isArray(stored) ? (stored as ChatEntry[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveEntries(entries: ChatEntry[]): void {
+    if (!this.userId) {
+      return;
+    }
+    try {
+      if (entries.length) {
+        localStorage.setItem(chatStorageKey(this.userId), JSON.stringify(entries));
+      } else {
+        localStorage.removeItem(chatStorageKey(this.userId));
+      }
+    } catch {
+      // Storage full or blocked: the chat still works, it just won't survive a reload.
+    }
   }
 
   private describe(error: unknown): string {

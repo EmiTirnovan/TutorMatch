@@ -94,6 +94,28 @@ public class TutorChatQueryHandlerTests
         _chatClient.ReceivedMessages[1][^1].Text.Should().Be(TutorChatQueryHandler.SearchRequiredReminder);
     }
 
+    [Fact]
+    public async Task Given_ModelIgnoresTheRequiredSearch_When_Handling_Then_SearchesOnItsBehalfAndAnswersFromResults()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Alex Popescu", hourlyRate: 85m)];
+        _chatClient
+            .Replies("Nu am găsit niciun tutor potrivit pentru algoritmică.")
+            .Replies("Nu am găsit niciun tutor potrivit pentru algoritmică.")
+            .Replies("Îți recomand pe **Alex Popescu**, 85 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(
+            ("user", "Vreau drept penal"), ("assistant", "Victor Cozma, 40 lei/oră."), ("user", "Și pentru algoritmică?")));
+
+        // Assert
+        result.Value.Reply.Should().Be("Îți recomand pe **Alex Popescu**, 85 lei/oră.");
+        result.Value.SuggestedTutors.Select(t => t.TutorId).Should().Equal(MathTutorId);
+        _search.ReceivedQueries.Single().Should().StartWith("Și pentru algoritmică?");
+        _chatClient.ReceivedMessages[2][^1].Contents.OfType<FunctionResultContent>().Single()
+            .Result!.ToString().Should().Contain("Alex Popescu");
+    }
+
     [Theory]
     [InlineData("Îți recomand un tutor cu experiență la mate.")]
     [InlineData("Ok, nu e problemă, voi căuta ceva potrivit!")]
@@ -206,6 +228,42 @@ public class TutorChatQueryHandlerTests
         var toolResult = _chatClient.ReceivedMessages[1]
             .SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single().Result!.ToString();
         toolResult.Should().Contain("Dan Ene").And.NotContain("Ana Pop");
+    }
+
+    [Fact]
+    public async Task Given_OnlyAssistantQuotedPrices_When_ModelSendsABudget_Then_IgnoresIt()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop", hourlyRate: 85m)];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "algoritmică", ["maxHourlyRate"] = 40 })
+            .Replies("Îți recomand pe Ana Pop, 85 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(
+            ("user", "Vreau drept penal"), ("assistant", "Victor Cozma, 40 lei/oră."), ("user", "Și pentru algoritmică?")));
+
+        // Assert
+        result.Value.SuggestedTutors.Select(t => t.Name).Should().Equal("Ana Pop");
+    }
+
+    [Fact]
+    public async Task Given_StudentBudget_When_NoTutorFitsIt_Then_OffersNearestFlaggedOverBudget()
+    {
+        // Arrange
+        _search.Results = [Tutor(MathTutorId, "Ana Pop", hourlyRate: 85m)];
+        _chatClient
+            .CallsTool(TutorChatQueryHandler.SearchToolName, new Dictionary<string, object?> { ["need"] = "mate", ["maxHourlyRate"] = 40 })
+            .Replies("Nu am găsit pe nimeni sub 40 de lei, dar Ana Pop are 85 lei/oră.");
+
+        // Act
+        var result = await CreateHandler().HandleAsync(Conversation(("user", "Mate, buget 40 lei")));
+
+        // Assert
+        result.Value.SuggestedTutors.Select(t => t.Name).Should().Equal("Ana Pop");
+        var toolResult = _chatClient.ReceivedMessages[1]
+            .SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single().Result!.ToString();
+        toolResult.Should().MatchRegex("\"overBudget\":\\s*true");
     }
 
     [Fact]

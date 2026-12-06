@@ -7,7 +7,9 @@ import {
   TutorChatComponent,
   formatAssistantText
 } from '../../../../../src/app/features/chat/components/tutor-chat/tutor-chat.component';
+import { signal } from '@angular/core';
 import { TutorChatService } from '../../../../../src/app/core/services/tutor-chat.service';
+import { AuthService } from '../../../../../src/app/core/services/auth.service';
 import {
   ChatMessageDto,
   MAX_CHAT_MESSAGES,
@@ -24,11 +26,18 @@ describe('TutorChatComponent', () => {
     suggestedTutors: tutors
   });
 
+  const storageKey = 'tutormatch_chat_student-1';
+
   beforeEach(() => {
+    localStorage.clear();
     sendSpy = vi.fn<(messages: ChatMessageDto[]) => Observable<TutorChatResponseDto>>();
     TestBed.configureTestingModule({
       imports: [TutorChatComponent],
-      providers: [provideRouter([]), { provide: TutorChatService, useValue: { send: sendSpy } }]
+      providers: [
+        provideRouter([]),
+        { provide: TutorChatService, useValue: { send: sendSpy } },
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'student-1' }) } }
+      ]
     });
     fixture = TestBed.createComponent(TutorChatComponent);
     component = fixture.componentInstance;
@@ -108,6 +117,33 @@ describe('TutorChatComponent', () => {
     fixture.detectChanges();
     expect(suggestionsButton()).toBeUndefined();
     expect(element().querySelector('.message-tutors')).toBeNull();
+  });
+
+  it('Given_ConversationWithSuggestion_When_PageIsOpenedAgain_Then_RestoresItUntilNewChat', () => {
+    const ioana = { tutorId: 't-1', name: 'Ioana Marin', hourlyRate: 90, subjects: ['Matematică'] };
+    sendSpy.mockReturnValue(of(reply('**Ioana Marin**, 90 lei.', [ioana])));
+    component.send('Mate, clasa a 11-a');
+    fixture.detectChanges();
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(TutorChatComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(userBubbles()).toEqual(['Mate, clasa a 11-a']);
+    expect(names('.message-tutors')).toEqual(['Ioana Marin']);
+
+    component.reset();
+    fixture.detectChanges();
+    expect(localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it('Given_CorruptStoredChat_When_PageOpens_Then_StartsEmpty', () => {
+    localStorage.setItem(storageKey, '{not json');
+
+    fixture = TestBed.createComponent(TutorChatComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.entries()).toEqual([]);
   });
 
   it('Given_PreviousTurns_When_SendingAgain_Then_PostsTheWholeConversation', () => {

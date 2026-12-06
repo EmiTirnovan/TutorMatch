@@ -49,7 +49,8 @@ public sealed partial class TutorChatQueryHandler(
         Dacă elevul nu știe sau nu vrea să răspundă, nu insista și nu repeta întrebarea.
         Dacă elevul vorbește despre altceva, de exemplu despre stres, răspunde-i scurt și cu empatie, apoi întreabă-l dacă vrea ajutor la o materie anume.
         Nu ții minte rezultatele căutărilor anterioare: de fiecare dată când recomanzi un tutore, inclusiv când elevul vrea altul sau unul mai ieftin, apelează din nou search_tutors.
-        Dacă elevul are un buget, trimite-l în maxHourlyRate.
+        Dacă elevul a spus el un buget, trimite-l în maxHourlyRate. Prețurile spuse de tine nu sunt bugetul elevului.
+        Dacă tutorii din rezultate au overBudget=true, spune sincer că nu ai găsit pe nimeni în buget și recomandă-l pe cel mai apropiat ca preț.
         Dacă elevul vrea alt tutor, recomandă unul care are alreadySuggested=false în rezultate.
         Recomandă doar tutori întorși de search_tutors în acest mesaj, explică în una-două propoziții de ce se potrivesc și spune prețul pe oră.
         Nu inventa tutori. Nu spune niciodată că nu ai găsit tutori fără să fi apelat search_tutors.
@@ -74,6 +75,8 @@ public sealed partial class TutorChatQueryHandler(
         // The model often searches with only the last message ("prefer să nu spun"); the student's recent words keep the subject in the query.
         // shortcut: a subject change within the last few messages blends both subjects, upgrade if students switch subjects mid-chat.
         var recentStudentText = string.Join(" ", query.Messages.Where(m => IsUser(m.Role)).TakeLast(RecentStudentMessagesInSearch).Select(m => m.Content));
+        // The model reads prices it quoted itself as the student's budget; a budget counts only if the student wrote one.
+        var studentGaveBudget = query.Messages.Any(m => IsUser(m.Role) && StudentBudgetRegex().IsMatch(m.Content));
 
         var searchTool = AIFunctionFactory.Create(
             async ([Description("Ce caută elevul, adunat din toată conversația, nu doar din ultimul mesaj: materia, iar dacă le știi, nivelul și alte detalii.")] string need,
@@ -90,9 +93,11 @@ public sealed partial class TutorChatQueryHandler(
                     logger.LogInformation("Semantic search fell back to an empty keyword search; trying once more");
                     result = await searchHandler.HandleAsync(search, token);
                 }
-                foundTutors = result.IsSuccess
-                    ? result.Value.Results.Where(t => maxHourlyRate is null || t.HourlyRate <= maxHourlyRate).ToList()
-                    : [];
+                IReadOnlyList<SemanticSearchResultItem> all = result.IsSuccess ? result.Value.Results : [];
+                var budget = studentGaveBudget ? maxHourlyRate : null;
+                var withinBudget = all.Where(t => budget is null || t.HourlyRate <= budget).ToList();
+                // Nobody within budget: offer the nearest tutors anyway, flagged, rather than "nobody found".
+                foundTutors = withinBudget.Count > 0 ? withinBudget : all;
                 if (foundTutors.Count == 0)
                 {
                     // Small models read an empty list as permission to make tutors up; say it in words.
@@ -104,6 +109,7 @@ public sealed partial class TutorChatQueryHandler(
                     t.Name,
                     t.HourlyRate,
                     t.Subjects,
+                    OverBudget = budget is not null && t.HourlyRate > budget,
                     // The model keeps no search results between turns; this lets it honour "show me someone else".
                     AlreadySuggested = earlierReplies.Any(reply => reply.Contains(t.Name, StringComparison.OrdinalIgnoreCase)),
                     Bio = t.Bio.Length > MaxBioLengthForModel ? t.Bio[..MaxBioLengthForModel] : t.Bio
@@ -131,6 +137,21 @@ public sealed partial class TutorChatQueryHandler(
                     messages,
                     new ChatOptions { Tools = [searchTool], ToolMode = ChatToolMode.RequireSpecific(SearchToolName) },
                     cancellationToken);
+
+                // Ollama ignores the required tool mode, and deep into a chat the model keeps answering from the history;
+                // search with the student's last message on its behalf and let it answer from the results.
+                if (!searched)
+                {
+                    logger.LogInformation("Chat model ignored the required search; searching on its behalf");
+                    var call = new FunctionCallContent(
+                        "forced-search",
+                        SearchToolName,
+                        new Dictionary<string, object?> { ["need"] = query.Messages.Last(m => IsUser(m.Role)).Content });
+                    var searchResult = await searchTool.InvokeAsync(new AIFunctionArguments(call.Arguments), cancellationToken);
+                    messages.Add(new ChatMessage(ChatRole.Assistant, [call]));
+                    messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent(call.CallId, searchResult)]));
+                    response = await chatClient.GetResponseAsync(messages, new ChatOptions(), cancellationToken);
+                }
             }
         }
         catch (Exception ex) when (ex is ClientResultException or HttpRequestException
@@ -239,6 +260,9 @@ public sealed partial class TutorChatQueryHandler(
 
     [GeneratedRegex(@"\d+\s*(lei|ron)\b", RegexOptions.IgnoreCase)]
     private static partial Regex PriceMentionRegex();
+
+    [GeneratedRegex(@"\d+\s*(de\s+)?(lei|ron)\b|\bbuget", RegexOptions.IgnoreCase)]
+    private static partial Regex StudentBudgetRegex();
 
     [GeneratedRegex(@"\b(recomand|găs|clas[aăe]|anul|an de facultate|nivel|buget)", RegexOptions.IgnoreCase)]
     private static partial Regex RecommendOrDetailsRegex();

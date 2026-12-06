@@ -157,6 +157,7 @@ describe('AuthService', () => {
       role: 'Student'
     });
     expect(service.isAuthenticated()).toBe(true);
+    localStorage.setItem('tutormatch_chat_user-1', '[]');
 
     service.logout();
 
@@ -164,6 +165,7 @@ describe('AuthService', () => {
     expect(service.currentUser()).toBeNull();
     expect(service.token()).toBeNull();
     expect(localStorage.getItem('tutormatch_token')).toBeNull();
+    expect(localStorage.getItem('tutormatch_chat_user-1')).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 
