@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Net;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Features.Tutors.DeleteTutor;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 
 namespace TutorMatch.Tests.Features.Tutors.DeleteTutor;
 
@@ -61,6 +62,7 @@ public class DeleteTutorEndpointTests : IDisposable
         }
 
         // Act
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var response = await _client.DeleteAsync($"/api/tutors/{tutorId}");
 
         // Assert - HTTP
@@ -83,6 +85,7 @@ public class DeleteTutorEndpointTests : IDisposable
         var nonExistentTutorId = Guid.NewGuid();
 
         // Act
+        _client.AuthenticateAs(_factory, nonExistentTutorId, "Tutor");
         var response = await _client.DeleteAsync($"/api/tutors/{nonExistentTutorId}");
 
         // Assert - HTTP

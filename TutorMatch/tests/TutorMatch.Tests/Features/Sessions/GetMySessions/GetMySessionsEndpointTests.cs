@@ -12,6 +12,7 @@ using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Domain.Tutors;
 using TutorMatch.Api.Features.Sessions.GetMySessions;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using Xunit;
 
 namespace TutorMatch.Tests.Features.Sessions.GetMySessions;
@@ -76,6 +77,7 @@ public class GetMySessionsEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.GetAsync($"/api/sessions/my?userId={studentId}&role=Student");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -107,6 +109,7 @@ public class GetMySessionsEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.GetAsync($"/api/sessions/my?userId={studentId}&role=Student&status=Upcoming");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -119,7 +122,9 @@ public class GetMySessionsEndpointTests : IDisposable
     [Fact]
     public async Task Given_InvalidRole_When_GettingMySessions_Then_ReturnsBadRequest()
     {
-        var response = await _client.GetAsync($"/api/sessions/my?userId={Guid.NewGuid()}&role=InvalidRole");
+        var userId = Guid.NewGuid();
+        _client.AuthenticateAs(_factory, userId, "Student");
+        var response = await _client.GetAsync($"/api/sessions/my?userId={userId}&role=InvalidRole");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var body = await response.Content.ReadAsStringAsync();
@@ -148,6 +153,7 @@ public class GetMySessionsEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.GetAsync($"/api/sessions/my?userId={studentId}&role=Student");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);

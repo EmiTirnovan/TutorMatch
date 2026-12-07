@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -12,6 +13,7 @@ using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Domain.Tutors;
 using TutorMatch.Api.Features.Sessions.BookSession;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using TutorMatch.Tests.Common.Fakes;
 using Xunit;
 
@@ -283,20 +285,21 @@ public class BookSessionEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Given_MissingStudentHeader_When_BookingSession_Then_ReturnsBadRequest()
+    public async Task Given_UnauthenticatedRequest_When_BookingSession_Then_ReturnsUnauthorized()
     {
         var startTime = DateTime.UtcNow.Date.AddDays(1).AddHours(10);
         var request = new BookSessionRequest(StaticTutorId, startTime, startTime.AddHours(1));
 
         var response = await _client.PostAsJsonAsync("/api/sessions", request);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     private Task<HttpResponseMessage> BookAsync(Guid studentId, BookSessionRequest request, string url = "/api/sessions")
     {
+        var token = TestJwtAuthHelper.GenerateToken(_factory.Services, studentId, "Student");
         var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(request) };
-        message.Headers.Add("X-Student-Id", studentId.ToString());
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return _client.SendAsync(message);
     }
 

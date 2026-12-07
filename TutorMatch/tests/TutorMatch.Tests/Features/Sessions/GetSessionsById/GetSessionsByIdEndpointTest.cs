@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Features.Sessions.GetSessionById;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 
 namespace TutorMatch.Tests.Features.Sessions.GetSessionById;
 
@@ -77,7 +78,7 @@ public class GetSessionByIdEndpointTests : IDisposable
         }
 
         // Act
-        // Presupunem că grupul de rutare are prefixul /api/sessions conform standardului precedent
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.GetAsync($"/api/sessions/{sessionId}");
 
         // Assert - HTTP
@@ -109,6 +110,7 @@ public class GetSessionByIdEndpointTests : IDisposable
         var nonExistentSessionId = Guid.NewGuid();
 
         // Act
+        _client.AuthenticateAs(_factory, Guid.NewGuid(), "Student");
         var response = await _client.GetAsync($"/api/sessions/{nonExistentSessionId}");
 
         // Assert - HTTP

@@ -33,30 +33,19 @@ public static class CompleteSessionEndpoint
         ICommandHandler<CompleteSessionCommand> handler,
         CancellationToken ct)
     {
+        var authenticatedUserId = principal.GetUserId();
+        if (!authenticatedUserId.HasValue)
+        {
+            return TypedResults.Forbid();
+        }
+
         var requestedId = request?.TutorId ?? tutorId;
-        Guid actualTutorId;
-
-        if (!principal.IsTestFallback())
+        if (requestedId.HasValue && requestedId.Value != Guid.Empty && requestedId.Value != authenticatedUserId.Value)
         {
-            var authenticatedUserId = principal.GetUserId();
-            if (!authenticatedUserId.HasValue)
-            {
-                return TypedResults.Forbid();
-            }
-
-            if (requestedId.HasValue && requestedId.Value != Guid.Empty && requestedId.Value != authenticatedUserId.Value)
-            {
-                return TypedResults.Forbid();
-            }
-
-            actualTutorId = authenticatedUserId.Value;
-        }
-        else
-        {
-            actualTutorId = requestedId ?? Guid.Empty;
+            return TypedResults.Forbid();
         }
 
-        var command = new CompleteSessionCommand(id, actualTutorId);
+        var command = new CompleteSessionCommand(id, authenticatedUserId.Value);
 
         var result = await handler.HandleAsync(command, ct);
         return result.ToHttpResult();

@@ -12,6 +12,7 @@ using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Domain.Tutors;
 using TutorMatch.Api.Features.Sessions.CompleteSession;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using Xunit;
 
 namespace TutorMatch.Tests.Features.Sessions.CompleteSession;
@@ -72,6 +73,7 @@ public class CompleteSessionEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var request = new CompleteSessionRequest(tutorId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/complete", request);
@@ -107,6 +109,7 @@ public class CompleteSessionEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var request = new CompleteSessionRequest(tutorId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/complete", request);
@@ -145,6 +148,7 @@ public class CompleteSessionEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, wrongTutorId, "Tutor");
         var request = new CompleteSessionRequest(wrongTutorId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/complete", request);
@@ -158,7 +162,9 @@ public class CompleteSessionEndpointTests : IDisposable
     public async Task Given_NonExistentSession_When_Completing_Then_ReturnsNotFound()
     {
         var nonExistentId = Guid.NewGuid();
-        var request = new CompleteSessionRequest(Guid.NewGuid());
+        var tutorId = Guid.NewGuid();
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
+        var request = new CompleteSessionRequest(tutorId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{nonExistentId}/complete", request);
 

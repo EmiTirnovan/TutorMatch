@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Features.Sessions.GetSessions;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 
 namespace TutorMatch.Tests.Features.Sessions.GetSessions;
 
@@ -77,7 +78,7 @@ public class GetSessionsEndpointTests : IDisposable
         }
 
         // Act
-        // Presupunem că prefixul este configurat la /api/sessions conform standardelor anterioare
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.GetAsync("/api/sessions");
 
         // Assert - HTTP
@@ -107,6 +108,7 @@ public class GetSessionsEndpointTests : IDisposable
         // Fără inserări manuale.
 
         // Act
+        _client.AuthenticateAs(_factory, Guid.NewGuid(), "Student");
         var response = await _client.GetAsync("/api/sessions");
 
         // Assert - HTTP

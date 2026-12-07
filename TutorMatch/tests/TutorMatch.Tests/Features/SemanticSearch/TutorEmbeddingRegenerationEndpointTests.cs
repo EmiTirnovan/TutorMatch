@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -73,6 +73,7 @@ public class TutorEmbeddingRegenerationEndpointTests : IDisposable
             new List<string> { "Fizica", "Astronomie" });
         var expectedText = "Elena Pop | Astronomie, Fizica | Pregatesc studenti pentru astrofizica si cosmologie observationala.";
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var updateResponse = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}", request);
         var regenerated = await WaitForEmbeddingAsync(tutorId, DeterministicTextEmbedder.Embed(expectedText));
         var searchResponse = await _client.GetAsync("/api/tutors/semantic-search?q=astrofizica%20si%20cosmologie");
@@ -95,6 +96,7 @@ public class TutorEmbeddingRegenerationEndpointTests : IDisposable
         var request = new UpdateTutorRequest("Ion Popescu", "Profesor cu 10 ani experienta.", 90m, new List<string> { "Termodinamica" });
         var expectedText = "Ion Popescu | Termodinamica | Profesor cu 10 ani experienta.";
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var updateResponse = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}", request);
         var regenerated = await WaitForEmbeddingAsync(tutorId, DeterministicTextEmbedder.Embed(expectedText));
         var search = await _client.GetFromJsonAsync<SemanticSearchResponse>("/api/tutors/semantic-search?q=termodinamica");
@@ -113,6 +115,7 @@ public class TutorEmbeddingRegenerationEndpointTests : IDisposable
         var previousVector = await ReadVectorAsync(tutorId);
         var request = new UpdateTutorRequest("", "Bio noua", 90m);
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}", request);
         await Task.Delay(200);
 

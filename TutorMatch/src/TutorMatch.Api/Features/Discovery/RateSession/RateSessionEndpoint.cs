@@ -30,28 +30,16 @@ public static class RateSessionEndpoint
         Guid sessionId,
         [FromBody] RateSessionRequest request,
         ClaimsPrincipal principal,
-        HttpContext httpContext,
         [FromServices] ICommandHandler<RateSessionCommand, Result> handler,
         CancellationToken cancellationToken)
     {
-        Guid studentId;
-        if (principal.IsTestFallback())
+        var authenticatedUserId = principal.GetUserId();
+        if (!authenticatedUserId.HasValue)
         {
-            if (!Guid.TryParse(httpContext.Request.Headers["X-Student-Id"].FirstOrDefault(), out studentId))
-            {
-                return TypedResults.BadRequest(new { Code = "Rating.Validation", Description = "Missing or invalid student identifier." });
-            }
+            return TypedResults.Forbid();
         }
-        else
-        {
-            var authenticatedUserId = principal.GetUserId();
-            if (!authenticatedUserId.HasValue)
-            {
-                return TypedResults.Forbid();
-            }
 
-            studentId = authenticatedUserId.Value;
-        }
+        var studentId = authenticatedUserId.Value;
 
         var command = new RateSessionCommand(
             sessionId,

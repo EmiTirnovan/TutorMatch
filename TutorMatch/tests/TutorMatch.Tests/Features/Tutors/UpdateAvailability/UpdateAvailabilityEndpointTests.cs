@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Common.Dtos;
 using TutorMatch.Api.Features.Tutors.UpdateAvailability;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using Xunit;
 
 namespace TutorMatch.Tests.Features.Tutors.UpdateAvailability;
@@ -71,6 +72,7 @@ public class UpdateAvailabilityEndpointTests : IDisposable
             new(start2, end2)
         });
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}/availability", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -116,6 +118,7 @@ public class UpdateAvailabilityEndpointTests : IDisposable
             new(overlapStart2, overlapEnd2)
         });
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}/availability", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -140,6 +143,7 @@ public class UpdateAvailabilityEndpointTests : IDisposable
         var nonExistentId = Guid.NewGuid();
         var request = new UpdateAvailabilityRequest(new List<DateRangeDto>());
 
+        _client.AuthenticateAs(_factory, nonExistentId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{nonExistentId}/availability", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -167,6 +171,7 @@ public class UpdateAvailabilityEndpointTests : IDisposable
             new(invalidStart, invalidEnd)
         });
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}/availability", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);

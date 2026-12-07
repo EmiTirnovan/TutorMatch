@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Features.Discovery.RateSession;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using Xunit;
 
 namespace TutorMatch.Tests.Features.Discovery.RateSession;
@@ -66,8 +67,8 @@ public class RateSessionEndpointTests : IDisposable
         }
 
         var request = new RateSessionRequest(5, "Foarte bun!");
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var requestMessage = new HttpRequestMessage(HttpMethod.Post, $"/api/tutors/{tutorId}/sessions/{sessionId}/rate");
-        requestMessage.Headers.Add("X-Student-Id", studentId.ToString());
         requestMessage.Content = JsonContent.Create(request);
 
         // Act
@@ -108,8 +109,8 @@ public class RateSessionEndpointTests : IDisposable
                 sessionId, tutorId, studentId, DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(1).AddHours(1), "Booked", 1);
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var requestMessage = new HttpRequestMessage(HttpMethod.Post, $"/api/tutors/{tutorId}/sessions/{sessionId}/rate");
-        requestMessage.Headers.Add("X-Student-Id", studentId.ToString());
         requestMessage.Content = JsonContent.Create(new RateSessionRequest(5, "Prea devreme"));
 
         // Act

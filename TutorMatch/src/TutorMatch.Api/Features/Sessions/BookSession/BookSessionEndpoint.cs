@@ -28,28 +28,16 @@ public static class BookSessionEndpoint
     private static async Task<IResult> HandleAsync(
         BookSessionRequest request,
         ClaimsPrincipal principal,
-        HttpContext httpContext,
         ICommandHandler<BookSessionCommand, Result<BookSessionResponse>> handler,
         CancellationToken cancellationToken)
     {
-        Guid studentId;
-        if (principal.IsTestFallback())
+        var authenticatedUserId = principal.GetUserId();
+        if (!authenticatedUserId.HasValue)
         {
-            if (!Guid.TryParse(httpContext.Request.Headers["X-Student-Id"].FirstOrDefault(), out studentId))
-            {
-                return TypedResults.BadRequest(new { Code = "Session.Validation", Description = "Missing or invalid student identifier." });
-            }
+            return TypedResults.Forbid();
         }
-        else
-        {
-            var authenticatedUserId = principal.GetUserId();
-            if (!authenticatedUserId.HasValue)
-            {
-                return TypedResults.Forbid();
-            }
 
-            studentId = authenticatedUserId.Value;
-        }
+        var studentId = authenticatedUserId.Value;
 
         var command = new BookSessionCommand(
             request.TutorId,

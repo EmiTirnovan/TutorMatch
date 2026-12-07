@@ -4,13 +4,6 @@ namespace TutorMatch.Api.Infrastructure.Security;
 
 public static class ClaimsPrincipalExtensions
 {
-    public const string TestFallbackAuthType = "TestFallback";
-
-    public static bool IsTestFallback(this ClaimsPrincipal? principal)
-    {
-        return string.Equals(principal?.Identity?.AuthenticationType, TestFallbackAuthType, StringComparison.Ordinal);
-    }
-
     public static Guid? GetUserId(this ClaimsPrincipal? principal)
     {
         var rawId = principal?.FindFirst("nameid")?.Value
@@ -26,17 +19,10 @@ public static class ClaimsPrincipalExtensions
     }
 
     /// <summary>
-    /// Returns true if the caller is authorized to act on behalf of <paramref name="resourceOwnerId"/>.
-    /// Legacy in-memory TestServer integration tests using TestFallback are permitted;
-    /// all real JWT-authenticated callers must strictly match their own user ID.
+    /// Returns true if the authenticated caller's JWT user ID strictly matches <paramref name="resourceOwnerId"/>.
     /// </summary>
     public static bool CanAccessResource(this ClaimsPrincipal? principal, Guid resourceOwnerId)
     {
-        if (principal.IsTestFallback())
-        {
-            return true;
-        }
-
         var authenticatedUserId = principal.GetUserId();
         return authenticatedUserId.HasValue && authenticatedUserId.Value == resourceOwnerId;
     }

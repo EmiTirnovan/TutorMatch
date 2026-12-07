@@ -32,7 +32,7 @@ public static class GetSessionByIdEndpoint
         var query = new GetSessionByIdQuery(id);
         var result = await handler.HandleAsync(query, cancellationToken);
 
-        if (result.IsSuccess && result.Value is not null && !principal.IsTestFallback())
+        if (result.IsSuccess && result.Value is not null)
         {
             var userId = principal.GetUserId();
             if (!userId.HasValue || (result.Value.StudentId != userId.Value && result.Value.TutorId != userId.Value))

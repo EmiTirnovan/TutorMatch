@@ -12,6 +12,7 @@ using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Domain.Tutors;
 using TutorMatch.Api.Features.Sessions.CancelSession;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using Xunit;
 
 namespace TutorMatch.Tests.Features.Sessions.CancelSession;
@@ -72,6 +73,7 @@ public class CancelSessionEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var request = new CancelSessionRequest(studentId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/cancel", request);
@@ -107,6 +109,7 @@ public class CancelSessionEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var request = new CancelSessionRequest(tutorId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/cancel", request);
@@ -143,6 +146,7 @@ public class CancelSessionEndpointTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, strangerId, "Student");
         var request = new CancelSessionRequest(strangerId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/cancel", request);
@@ -163,7 +167,9 @@ public class CancelSessionEndpointTests : IDisposable
     public async Task Given_NonExistentSession_When_Cancelling_Then_ReturnsNotFound()
     {
         var nonExistentId = Guid.NewGuid();
-        var request = new CancelSessionRequest(Guid.NewGuid());
+        var requesterId = Guid.NewGuid();
+        _client.AuthenticateAs(_factory, requesterId, "Student");
+        var request = new CancelSessionRequest(requesterId);
 
         var response = await _client.PostAsJsonAsync($"/api/sessions/{nonExistentId}/cancel", request);
 

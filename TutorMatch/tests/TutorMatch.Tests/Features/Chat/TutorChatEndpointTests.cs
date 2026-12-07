@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TutorMatch.Api.Common.Results;
 using TutorMatch.Api.Features.Chat;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using TutorMatch.Tests.Features.Chat.Fakes;
 
 namespace TutorMatch.Tests.Features.Chat;
@@ -44,6 +45,7 @@ public class TutorChatEndpointTests : IDisposable
         });
 
         _client = _factory.CreateClient();
+        _client.AuthenticateAs(_factory, Guid.NewGuid(), "Student");
     }
 
     public void Dispose()

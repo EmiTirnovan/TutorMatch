@@ -9,6 +9,7 @@ using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Features.Students.GetStudentById;
 using TutorMatch.Api.Features.Students.UpdateProfile;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 using Xunit;
 
 namespace TutorMatch.Tests.Features.Students;
@@ -63,6 +64,7 @@ public class StudentEndpointsTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.GetAsync($"/api/students/{studentId}");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -84,6 +86,7 @@ public class StudentEndpointsTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var updateRequest = new UpdateStudentProfileRequest("Diana Pop Updated");
         var response = await _client.PutAsJsonAsync($"/api/students/{studentId}", updateRequest);
 
@@ -109,6 +112,7 @@ public class StudentEndpointsTests : IDisposable
             await db.SaveChangesAsync();
         }
 
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var updateRequest = new UpdateStudentProfileRequest("   ");
         var response = await _client.PutAsJsonAsync($"/api/students/{studentId}", updateRequest);
 

@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Net;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Features.Sessions.DeleteSession;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 
 namespace TutorMatch.Tests.Features.Sessions.DeleteSession;
 
@@ -76,6 +77,7 @@ public class DeleteSessionEndpointTests : IDisposable
         }
 
         // Act
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.DeleteAsync($"/api/sessions/{sessionId}");
 
         // Assert - HTTP
@@ -98,6 +100,7 @@ public class DeleteSessionEndpointTests : IDisposable
         var nonExistentSessionId = Guid.NewGuid();
 
         // Act
+        _client.AuthenticateAs(_factory, Guid.NewGuid(), "Student");
         var response = await _client.DeleteAsync($"/api/sessions/{nonExistentSessionId}");
 
         // Assert - HTTP

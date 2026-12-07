@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Features.Sessions.UpdateSession;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 
 namespace TutorMatch.Tests.Features.Sessions.UpdateSession;
 
@@ -82,6 +83,7 @@ public class UpdateSessionEndpointTests : IDisposable
         var request = new UpdateSessionRequest(newStartTime, newEndTime);
 
         // Act
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.PutAsJsonAsync($"/api/sessions/{sessionId}", request);
 
         // Assert - HTTP
@@ -108,6 +110,7 @@ public class UpdateSessionEndpointTests : IDisposable
         var request = new UpdateSessionRequest(DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(1).AddHours(1));
 
         // Act
+        _client.AuthenticateAs(_factory, Guid.NewGuid(), "Student");
         var response = await _client.PutAsJsonAsync($"/api/sessions/{nonExistentSessionId}", request);
 
         // Assert - HTTP
@@ -160,6 +163,7 @@ public class UpdateSessionEndpointTests : IDisposable
         var request = new UpdateSessionRequest(originalStartTime, originalStartTime.AddHours(-1));
 
         // Act
+        _client.AuthenticateAs(_factory, studentId, "Student");
         var response = await _client.PutAsJsonAsync($"/api/sessions/{sessionId}", request);
 
         // Assert - HTTP

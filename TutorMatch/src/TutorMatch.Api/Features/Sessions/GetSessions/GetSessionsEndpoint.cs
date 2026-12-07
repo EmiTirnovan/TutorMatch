@@ -29,7 +29,7 @@ public static class GetSessionsEndpoint
         var query = new GetSessionsQuery();
         var result = await handler.HandleAsync(query, cancellationToken);
 
-        if (result.IsSuccess && result.Value is not null && !principal.IsTestFallback())
+        if (result.IsSuccess && result.Value is not null)
         {
             var userId = principal.GetUserId();
             var filtered = userId.HasValue

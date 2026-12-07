@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Common.Dtos;
 using TutorMatch.Api.Features.Tutors.CreateTutor;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 
 namespace TutorMatch.Tests.Features.Tutors.CreateTutor;
 
@@ -73,6 +74,7 @@ public class CreateTutorEndpointTests : IDisposable
         );
 
         // Act
+        _client.AuthenticateAs(_factory, Guid.NewGuid(), "Tutor", request.Email);
         var response = await _client.PostAsJsonAsync("/api/tutors", request);
 
         // Assert - HTTP
@@ -110,6 +112,7 @@ public class CreateTutorEndpointTests : IDisposable
         );
 
         // Act
+        _client.AuthenticateAs(_factory, Guid.NewGuid(), "Tutor", request.Email);
         var response = await _client.PostAsJsonAsync("/api/tutors", request);
 
         // Assert - HTTP

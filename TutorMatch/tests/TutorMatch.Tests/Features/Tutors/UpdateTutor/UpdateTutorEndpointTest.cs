@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TutorMatch.Api.Features.Tutors.UpdateTutor;
 using TutorMatch.Api.Infrastructure.Persistence;
+using TutorMatch.Tests.Common;
 
 namespace TutorMatch.Tests.Features.Tutors.UpdateTutor;
 
@@ -65,6 +66,7 @@ public class UpdateTutorEndpointTests : IDisposable
         var request = new UpdateTutorRequest("Valy Updated", "Updated Bio", 200);
 
         // Act
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}", request);
 
         // Assert - HTTP
@@ -95,6 +97,7 @@ public class UpdateTutorEndpointTests : IDisposable
         var request = new UpdateTutorRequest("Any Name", "Any Bio", 150);
 
         // Act
+        _client.AuthenticateAs(_factory, nonExistentTutorId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{nonExistentTutorId}", request);
 
         // Assert - HTTP
@@ -133,6 +136,7 @@ public class UpdateTutorEndpointTests : IDisposable
         var request = new UpdateTutorRequest("", "Bad Bio", -50);
 
         // Act
+        _client.AuthenticateAs(_factory, tutorId, "Tutor");
         var response = await _client.PutAsJsonAsync($"/api/tutors/{tutorId}", request);
 
         // Assert - HTTP

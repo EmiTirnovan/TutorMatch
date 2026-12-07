@@ -33,16 +33,13 @@ public static class UpdateSessionEndpoint
         ICommandHandler<UpdateSessionCommand> handler,
         CancellationToken cancellationToken)
     {
-        if (!principal.IsTestFallback())
+        var existing = sessionRepository.GetById(id);
+        if (existing is not null)
         {
-            var existing = sessionRepository.GetById(id);
-            if (existing is not null)
+            var userId = principal.GetUserId();
+            if (!userId.HasValue || (existing.StudentId != userId.Value && existing.TutorId != userId.Value))
             {
-                var userId = principal.GetUserId();
-                if (!userId.HasValue || (existing.StudentId != userId.Value && existing.TutorId != userId.Value))
-                {
-                    return TypedResults.Forbid();
-                }
+                return TypedResults.Forbid();
             }
         }
 
