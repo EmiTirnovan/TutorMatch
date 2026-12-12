@@ -9,6 +9,9 @@ public sealed class FakeSemanticSearchHandler : IQueryHandler<SemanticSearchQuer
     public List<string> ReceivedQueries { get; } = [];
     public IReadOnlyList<SemanticSearchResultItem> Results { get; set; } = [];
 
+    /// <summary>When set, every search fails with this error (e.g. Ollama and the keyword fallback both down).</summary>
+    public Error? FailWith { get; set; }
+
     /// <summary>How many first calls answer like a cold embedding model: an empty keyword fallback.</summary>
     public int EmptyKeywordFallbacks { get; set; }
 
@@ -17,6 +20,11 @@ public sealed class FakeSemanticSearchHandler : IQueryHandler<SemanticSearchQuer
         CancellationToken cancellationToken = default)
     {
         ReceivedQueries.Add(query.Query);
+        if (FailWith is not null)
+        {
+            return Task.FromResult(Result<SemanticSearchResponse>.Failure(FailWith));
+        }
+
         var response = ReceivedQueries.Count <= EmptyKeywordFallbacks
             ? new SemanticSearchResponse([], SemanticSearchQueryHandler.ModeKeyword)
             : new SemanticSearchResponse(Results, SemanticSearchQueryHandler.ModeSemantic);

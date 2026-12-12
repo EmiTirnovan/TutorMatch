@@ -1,5 +1,4 @@
 using System.ClientModel;
-using System.ComponentModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
@@ -68,94 +67,18 @@ public sealed partial class TutorChatQueryHandler(
             return Result<TutorChatResponse>.Failure(error);
         }
 
-        IReadOnlyList<SemanticSearchResultItem> foundTutors = [];
-        var searched = false;
-        var earlierReplies = query.Messages.Where(m => IsAssistant(m.Role)).Select(m => m.Content).ToList();
-
-        // The model often searches with only the last message ("prefer să nu spun"); the student's recent words keep the subject in the query.
-        // shortcut: a subject change within the last few messages blends both subjects, upgrade if students switch subjects mid-chat.
-        var recentStudentText = string.Join(" ", query.Messages.Where(m => IsUser(m.Role)).TakeLast(RecentStudentMessagesInSearch).Select(m => m.Content));
-        // The model reads prices it quoted itself as the student's budget; a budget counts only if the student wrote one.
-        var studentGaveBudget = query.Messages.Any(m => IsUser(m.Role) && StudentBudgetRegex().IsMatch(m.Content));
-
+        var search = new TutorSearchTurn(searchHandler, logger, query.Messages);
         var searchTool = AIFunctionFactory.Create(
-            async ([Description("Ce caută elevul, adunat din toată conversația, nu doar din ultimul mesaj: materia, iar dacă le știi, nivelul și alte detalii.")] string need,
-                [Description("Prețul maxim pe oră în lei, doar dacă elevul a spus un buget.")] decimal? maxHourlyRate = null,
-                CancellationToken token = default) =>
-            {
-                searched = true;
-                var search = new SemanticSearchQuery($"{need}. {recentStudentText}");
-                var result = await searchHandler.HandleAsync(search, token);
-                // A cold embedding model misses the search page's short budget and drops to an empty keyword search;
-                // by the second try it has usually loaded, and the chat can afford the few extra seconds.
-                if (result.IsSuccess && result.Value.Mode == SemanticSearchQueryHandler.ModeKeyword && result.Value.Results.Count == 0)
-                {
-                    logger.LogInformation("Semantic search fell back to an empty keyword search; trying once more");
-                    result = await searchHandler.HandleAsync(search, token);
-                }
-                IReadOnlyList<SemanticSearchResultItem> all = result.IsSuccess ? result.Value.Results : [];
-                var budget = studentGaveBudget ? maxHourlyRate : null;
-                var withinBudget = all.Where(t => budget is null || t.HourlyRate <= budget).ToList();
-                // Nobody within budget: offer the nearest tutors anyway, flagged, rather than "nobody found".
-                foundTutors = withinBudget.Count > 0 ? withinBudget : all;
-                if (foundTutors.Count == 0)
-                {
-                    // Small models read an empty list as permission to make tutors up; say it in words.
-                    return (object)NoResultsForModel;
-                }
-
-                return foundTutors.Select(t => new
-                {
-                    t.Name,
-                    t.HourlyRate,
-                    t.Subjects,
-                    OverBudget = budget is not null && t.HourlyRate > budget,
-                    // The model keeps no search results between turns; this lets it honour "show me someone else".
-                    AlreadySuggested = earlierReplies.Any(reply => reply.Contains(t.Name, StringComparison.OrdinalIgnoreCase)),
-                    Bio = t.Bio.Length > MaxBioLengthForModel ? t.Bio[..MaxBioLengthForModel] : t.Bio
-                });
-            },
+            search.SearchAsync,
             SearchToolName,
             "Caută în TutorMatch tutorii cei mai potriviți pentru nevoia elevului.");
-
-        List<ChatMessage> messages = [new(ChatRole.System, SystemPrompt)];
-        messages.AddRange(query.Messages.Select(m => new ChatMessage(
-            IsAssistant(m.Role) ? ChatRole.Assistant : ChatRole.User,
-            m.Content)));
 
         ChatResponse response;
         try
         {
-            response = await chatClient.GetResponseAsync(messages, new ChatOptions { Tools = [searchTool] }, cancellationToken);
-
-            // Small models sometimes "recommend" from memory, or keep asking for details the student won't give; retry once with the search forced.
-            if (!searched && (ShouldHaveSearched(response.Text) || AlreadyAskedLastTurn(query.Messages)))
-            {
-                logger.LogInformation("Chat model did not search when it should have; retrying with the search required");
-                messages.Add(new ChatMessage(ChatRole.System, SearchRequiredReminder));
-                response = await chatClient.GetResponseAsync(
-                    messages,
-                    new ChatOptions { Tools = [searchTool], ToolMode = ChatToolMode.RequireSpecific(SearchToolName) },
-                    cancellationToken);
-
-                // Ollama ignores the required tool mode, and deep into a chat the model keeps answering from the history;
-                // search with the student's last message on its behalf and let it answer from the results.
-                if (!searched)
-                {
-                    logger.LogInformation("Chat model ignored the required search; searching on its behalf");
-                    var call = new FunctionCallContent(
-                        "forced-search",
-                        SearchToolName,
-                        new Dictionary<string, object?> { ["need"] = query.Messages.Last(m => IsUser(m.Role)).Content });
-                    var searchResult = await searchTool.InvokeAsync(new AIFunctionArguments(call.Arguments), cancellationToken);
-                    messages.Add(new ChatMessage(ChatRole.Assistant, [call]));
-                    messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent(call.CallId, searchResult)]));
-                    response = await chatClient.GetResponseAsync(messages, new ChatOptions(), cancellationToken);
-                }
-            }
+            response = await GetGroundedResponseAsync(BuildMessages(query.Messages), searchTool, search, query.Messages, cancellationToken);
         }
-        catch (Exception ex) when (ex is ClientResultException or HttpRequestException
-            || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception ex) when (IsModelFailure(ex, cancellationToken))
         {
             logger.LogWarning(ex, "Chat model call failed");
             return Result<TutorChatResponse>.Failure(TutorChatErrors.Unavailable);
@@ -169,43 +92,115 @@ public sealed partial class TutorChatQueryHandler(
             return Result<TutorChatResponse>.Failure(TutorChatErrors.Unavailable);
         }
 
-        var suggestions = foundTutors
+        return Result<TutorChatResponse>.Success(BuildResponse(reply, search));
+    }
+
+    private static List<ChatMessage> BuildMessages(IReadOnlyList<TutorChatMessage> conversation)
+    {
+        List<ChatMessage> messages = [new(ChatRole.System, SystemPrompt)];
+        messages.AddRange(conversation.Select(m => new ChatMessage(
+            IsAssistant(m.Role) ? ChatRole.Assistant : ChatRole.User,
+            m.Content)));
+        return messages;
+    }
+
+    /// <summary>Asks the model, and makes sure a reply that should rest on a search really does.</summary>
+    private async Task<ChatResponse> GetGroundedResponseAsync(
+        List<ChatMessage> messages,
+        AIFunction searchTool,
+        TutorSearchTurn search,
+        IReadOnlyList<TutorChatMessage> conversation,
+        CancellationToken cancellationToken)
+    {
+        var response = await chatClient.GetResponseAsync(messages, new ChatOptions { Tools = [searchTool] }, cancellationToken);
+
+        // Small models sometimes "recommend" from memory, or keep asking for details the student won't give; retry once with the search forced.
+        if (search.Searched || !(ShouldHaveSearched(response.Text) || AlreadyAskedLastTurn(conversation)))
+        {
+            return response;
+        }
+
+        logger.LogInformation("Chat model did not search when it should have; retrying with the search required");
+        messages.Add(new ChatMessage(ChatRole.System, SearchRequiredReminder));
+        response = await chatClient.GetResponseAsync(
+            messages,
+            new ChatOptions { Tools = [searchTool], ToolMode = ChatToolMode.RequireSpecific(SearchToolName) },
+            cancellationToken);
+
+        return search.Searched
+            ? response
+            : await SearchOnModelsBehalfAsync(messages, searchTool, conversation, cancellationToken);
+    }
+
+    /// <summary>
+    /// Ollama ignores the required tool mode, and deep into a chat the model keeps answering from the history;
+    /// search with the student's last message on its behalf and let it answer from the results.
+    /// </summary>
+    private async Task<ChatResponse> SearchOnModelsBehalfAsync(
+        List<ChatMessage> messages,
+        AIFunction searchTool,
+        IReadOnlyList<TutorChatMessage> conversation,
+        CancellationToken cancellationToken)
+    {
+        logger.LogInformation("Chat model ignored the required search; searching on its behalf");
+        var call = new FunctionCallContent(
+            "forced-search",
+            SearchToolName,
+            new Dictionary<string, object?> { ["need"] = conversation.Last(m => IsUser(m.Role)).Content });
+        var searchResult = await searchTool.InvokeAsync(new AIFunctionArguments(call.Arguments), cancellationToken);
+        messages.Add(new ChatMessage(ChatRole.Assistant, [call]));
+        messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent(call.CallId, searchResult)]));
+        return await chatClient.GetResponseAsync(messages, new ChatOptions(), cancellationToken);
+    }
+
+    /// <summary>A timeout counts as a model failure; a cancellation requested by the caller propagates.</summary>
+    private static bool IsModelFailure(Exception ex, CancellationToken cancellationToken) =>
+        ex is ClientResultException or HttpRequestException
+        || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
+
+    /// <summary>Cards come only from search results the reply names; anything else falls back to the closest match.</summary>
+    private TutorChatResponse BuildResponse(string reply, TutorSearchTurn search)
+    {
+        var suggestions = search.FoundTutors
             .Where(t => reply.Contains(t.Name, StringComparison.OrdinalIgnoreCase))
             // Two accounts can share a name; the reply names one, so show only the better-ranked one.
             .DistinctBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(t => new SuggestedTutor(t.TutorId, t.Name, t.HourlyRate, t.Subjects))
+            .Select(ToSuggestion)
             .ToList();
 
         // The search returns the nearest tutors even without an exact match: if the model turned them all down, or
         // recommended tutors the search did not return, offer the closest one instead of nothing (or an invented one).
         // shortcut: an invented name next to a real one still gets through, upgrade if that shows up in practice.
-        if (suggestions.Count == 0 && (foundTutors.Count > 0 || PriceMentionRegex().IsMatch(reply)))
+        if (suggestions.Count > 0 || (search.FoundTutors.Count == 0 && !PriceMentionRegex().IsMatch(reply)))
         {
-            logger.LogInformation("Chat reply named no searched tutor; replying with the closest match");
-            var notYetSuggested = foundTutors
-                .Where(t => !earlierReplies.Any(r => r.Contains(t.Name, StringComparison.OrdinalIgnoreCase)))
-                .ToList();
-            var candidates = notYetSuggested.Count > 0 ? notYetSuggested : foundTutors;
-            // A profile with subjects is a better near match than an empty one that happens to score high.
-            var closest = candidates.FirstOrDefault(t => t.Subjects.Count > 0) ?? candidates.FirstOrDefault();
-            if (closest is null)
-            {
-                reply = NoTutorFoundReply;
-            }
-            else
-            {
-                reply = string.Format(
-                    CultureInfo.InvariantCulture,
-                    ClosestTutorReply,
-                    closest.Name,
-                    closest.HourlyRate.ToString("0.##", CultureInfo.InvariantCulture),
-                    closest.Subjects.Count > 0 ? $" (predă {string.Join(", ", closest.Subjects)})" : string.Empty);
-                suggestions = [new SuggestedTutor(closest.TutorId, closest.Name, closest.HourlyRate, closest.Subjects)];
-            }
+            return new TutorChatResponse(reply, suggestions);
         }
 
-        return Result<TutorChatResponse>.Success(new TutorChatResponse(reply, suggestions));
+        logger.LogInformation("Chat reply named no searched tutor; replying with the closest match");
+        return ClosestMatchResponse(search);
     }
+
+    private static TutorChatResponse ClosestMatchResponse(TutorSearchTurn search)
+    {
+        var notYetSuggested = search.FoundTutors.Where(t => !search.WasSuggestedEarlier(t.Name)).ToList();
+        var candidates = notYetSuggested.Count > 0 ? notYetSuggested : search.FoundTutors;
+        // A profile with subjects is a better near match than an empty one that happens to score high.
+        var closest = candidates.FirstOrDefault(t => t.Subjects.Count > 0) ?? candidates.FirstOrDefault();
+        if (closest is null)
+        {
+            return new TutorChatResponse(NoTutorFoundReply, []);
+        }
+
+        var reply = string.Format(
+            CultureInfo.InvariantCulture,
+            ClosestTutorReply,
+            closest.Name,
+            closest.HourlyRate.ToString("0.##", CultureInfo.InvariantCulture),
+            closest.Subjects.Count > 0 ? $" (predă {string.Join(", ", closest.Subjects)})" : string.Empty);
+        return new TutorChatResponse(reply, [ToSuggestion(closest)]);
+    }
+
+    private static SuggestedTutor ToSuggestion(SemanticSearchResultItem t) => new(t.TutorId, t.Name, t.HourlyRate, t.Subjects);
 
     private static Error? Validate(IReadOnlyList<TutorChatMessage>? messages, TutorChatOptions options)
     {
