@@ -24,7 +24,6 @@ using TutorMatch.Api.Features.Sessions.UpdateSession;
 using TutorMatch.Api.Features.Students.GetStudentById;
 using TutorMatch.Api.Features.Students.UpdateProfile;
 using TutorMatch.Api.Features.Subjects.SuggestSubjects;
-using TutorMatch.Api.Features.Tutors.CreateTutor;
 using TutorMatch.Api.Features.Tutors.DeleteTutor;
 using TutorMatch.Api.Features.Tutors.GetTutorById;
 using TutorMatch.Api.Features.Tutors.GetTutors;
@@ -47,7 +46,6 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<GoogleAuthCommand, Result<AuthResponse>>, GoogleAuthCommandHandler>();
 
         // Tutors CQRS Handlers
-        services.AddScoped<ICommandHandler<CreateTutorCommand, Result<CreateTutorResponse>>, CreateTutorCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateTutorCommand>, UpdateTutorCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateTutorProfileCommand>, UpdateTutorCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateAvailabilityCommand>, UpdateAvailabilityCommandHandler>();

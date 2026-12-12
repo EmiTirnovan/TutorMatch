@@ -115,7 +115,7 @@ describe('App navigation', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    await TestBed.inject(Router).navigateByUrl('/tutors/register');
+    await TestBed.inject(Router).navigateByUrl('/login');
     fixture.detectChanges();
     await fixture.whenStable();
 

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Routing;
-using TutorMatch.Api.Features.Tutors.CreateTutor;
 using TutorMatch.Api.Features.Tutors.DeleteTutor;
 using TutorMatch.Api.Features.Tutors.GetTutorById;
 using TutorMatch.Api.Features.Tutors.GetTutors;
@@ -28,7 +27,6 @@ public static class TutorsEndpoints
 
     private static void MapRoutes(RouteGroupBuilder group)
     {
-        group.MapCreateTutor();
         group.MapGetTutorById();
         group.MapGetTutors();
         group.MapUpdateTutor();
