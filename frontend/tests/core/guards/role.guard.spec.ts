@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, UrlTree } from '@angular/router';
+import { UrlTree } from '@angular/router';
 import { roleGuard } from '../../../src/app/core/guards/role.guard';
 import { AuthService } from '../../../src/app/core/services/auth.service';
 

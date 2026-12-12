@@ -1,6 +1,7 @@
 import { Component, DestroyRef, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -29,8 +30,8 @@ export class AvailabilityEditorComponent implements OnInit {
   private availabilityLoad?: Subscription;
   readonly userContext = inject(UserContextService);
 
-  @Input() tutorId: string = '';
-  @Input() isEmbedded: boolean = false;
+  @Input() tutorId = '';
+  @Input() isEmbedded = false;
 
   readonly userRole = this.userContext.currentRole;
   readonly canEdit = computed(() => this.isEmbedded || this.userRole() === 'tutor');
@@ -44,8 +45,8 @@ export class AvailabilityEditorComponent implements OnInit {
   readonly validationError = signal<string | null>(null);
 
   // New slot form state
-  newStart: string = '';
-  newEnd: string = '';
+  newStart = '';
+  newEnd = '';
 
   ngOnInit(): void {
     if (this.isEmbedded && this.tutorId) {
@@ -151,8 +152,7 @@ export class AvailabilityEditorComponent implements OnInit {
 
     // Check for overlap with existing slots in list
     const currentSlots = this.slots();
-    for (let i = 0; i < currentSlots.length; i++) {
-      const existing = currentSlots[i];
+    for (const existing of currentSlots) {
       const exStartMs = parseUtc(existing.start);
       const exEndMs = parseUtc(existing.end);
 
@@ -238,7 +238,7 @@ export class AvailabilityEditorComponent implements OnInit {
           this.hasUnsavedChanges.set(false);
           this.successMessage.set('Availability intervals updated and saved successfully.');
         },
-        error: (err: any) => {
+        error: (err: HttpErrorResponse) => {
           this.isSaving.set(false);
           const serverDesc = err?.error?.description || err?.error?.detail || err?.error?.title;
           let message = serverDesc;

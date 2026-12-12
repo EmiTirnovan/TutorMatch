@@ -281,7 +281,7 @@ describe('MySessionsComponent', () => {
 
     it('Given_SessionCancelled_When_ModalEmits_Then_ClosesModalAndShowsSuccessAlert', () => {
       component.openCancelModal(mockSessions[0]);
-      component.onSessionCancelled(mockSessions[0]);
+      component.onSessionCancelled();
       fixture.detectChanges();
 
       expect(component.sessionToCancel()).toBeNull();

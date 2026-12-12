@@ -176,8 +176,8 @@
 
     <!-- Edit Profile Modal -->
     @if (isEditProfileOpen()) {
-      <div class="modal-backdrop" (click)="closeEditProfile()">
-        <div class="card modal-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="edit-profile-title">
+      <div class="modal-backdrop" role="presentation" (click)="onEditBackdropClick($event)">
+        <div class="card modal-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-profile-title">
           <div class="modal-header">
             <h3 id="edit-profile-title">Edit Profile & Subjects</h3>
             <p class="text-muted text-sm">Update your public tutor details, hourly rate, and subjects.</p>
@@ -231,8 +231,8 @@
               ></textarea>
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Subjects & Focus Areas</label>
+            <div class="form-group" role="group" aria-labelledby="edit-subjects-label">
+              <span class="form-label" id="edit-subjects-label">Subjects & Focus Areas</span>
               <div class="chips-container" style="margin-bottom: 0.5rem;">
                 @for (s of editSubjects(); track $index) {
                   <span class="chip">

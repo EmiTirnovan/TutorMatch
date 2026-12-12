@@ -31,7 +31,7 @@
 
   <div class="card chat-card">
     @if (compact() && suggestionsOpen()) {
-      <div class="inline-suggestions" (keydown.escape)="closeInlineSuggestions($event)">
+      <div class="inline-suggestions" tabindex="-1" (keydown.escape)="closeInlineSuggestions($event)">
         <div class="inline-suggestions-header">
           <h3>Recommended tutors</h3>
           <button type="button" class="btn btn-secondary" (click)="suggestionsOpen.set(false)">Back to chat</button>

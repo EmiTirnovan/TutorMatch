@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  OnInit,
   computed,
   effect,
   DestroyRef,
@@ -43,7 +42,7 @@ export type SessionTab = 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
   templateUrl: './my-sessions.component.html',
   styleUrl: './my-sessions.component.css'
 })
-export class MySessionsComponent implements OnInit {
+export class MySessionsComponent {
   private readonly sessionService = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
   readonly userContext = inject(UserContextService);
@@ -111,10 +110,6 @@ export class MySessionsComponent implements OnInit {
     });
   }
 
-  ngOnInit(): void {
-    // Initial load handled by effect
-  }
-
   setTab(tab: SessionTab): void {
     this.activeTab.set(tab);
   }
@@ -164,7 +159,7 @@ export class MySessionsComponent implements OnInit {
     this.sessionToCancel.set(null);
   }
 
-  onSessionCancelled(session: SessionResponse): void {
+  onSessionCancelled(): void {
     this.sessionToCancel.set(null);
     this.actionSuccessMessage.set('Session was cancelled successfully.');
     this.loadSessions();

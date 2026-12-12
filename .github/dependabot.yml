@@ -1,0 +1,58 @@
+# Dependabot version updates: weekly pull requests for NuGet, npm and GitHub Actions.
+# Reference: https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+updates:
+  # .NET: Dependabot expands the solution into its projects (src + tests).
+  - package-ecosystem: "nuget"
+    directory: "/TutorMatch"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      # Same release train, one PR instead of one per package.
+      microsoft-platform:
+        patterns:
+          - "Microsoft.AspNetCore.*"
+          - "Microsoft.EntityFrameworkCore*"
+          - "Microsoft.Extensions.*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # 8.x changed the license terms (free only for non-commercial use). Upgrade deliberately, not automatically.
+      - dependency-name: "FluentAssertions"
+        update-types: ["version-update:semver-major"]
+
+  # Angular frontend.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      # Angular packages have to move together.
+      angular:
+        patterns:
+          - "@angular/*"
+    ignore:
+      # Major upgrades of the Angular toolchain go through `ng update`, which also applies the code migrations.
+      # Dependabot would only bump version numbers and break the build (e.g. typescript 7, angular-eslint 22).
+      - dependency-name: "@angular/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "angular-eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  # Workflow actions. Majors arrive one per PR: CI does not exercise the actions that only deploy.yml uses.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+      include: "scope"

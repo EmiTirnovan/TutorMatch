@@ -296,3 +296,7 @@ Pe scurt: **Emi livrează primul** `DateRange` + `Tutor`; Razvan are nevoie de e
 3. Modelul de embeddings (`bge-m3` vs `nomic-embed-text`) – în funcție de limba întrebărilor.
 4. Formatul comun al erorilor și al răspunsurilor API.
 5. Cum împărțim sprint-urile (pe module sau pe etape: fundație → reguli → UI → AI → evaluare).
+
+## Licență
+
+Proiectul este distribuit sub licența MIT. Textul complet este în fișierul [LICENSE](LICENSE).

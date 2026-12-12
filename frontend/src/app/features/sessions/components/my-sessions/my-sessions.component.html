@@ -222,7 +222,7 @@
     <app-cancel-session-modal
       [session]="session"
       [requesterId]="userContext.currentUserId()"
-      (cancelled)="onSessionCancelled($event)"
+      (cancelled)="onSessionCancelled()"
       (closed)="closeCancelModal()"
     />
   }

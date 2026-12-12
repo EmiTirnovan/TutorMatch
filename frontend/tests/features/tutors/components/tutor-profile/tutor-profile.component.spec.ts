@@ -268,6 +268,30 @@ describe('TutorProfileComponent', () => {
       expect(component.tutor()?.name).toBe('Maria Pop');
       expect(component.tutor()?.subjects).toEqual(['Geometrie']);
     });
+
+    it('Given_OpenEditModal_When_ClickingBackdrop_Then_ClosesModal', () => {
+      component.isLoading.set(false); // ngOnInit re-enabled the loading state after beforeEach
+      component.openEditProfile();
+      fixture.detectChanges();
+
+      (fixture.nativeElement.querySelector('.modal-backdrop') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(component.isEditProfileOpen()).toBe(false);
+      expect(fixture.nativeElement.querySelector('.modal-backdrop')).toBeNull();
+    });
+
+    it('Given_OpenEditModal_When_ClickingInsideDialog_Then_KeepsModalOpen', () => {
+      component.isLoading.set(false); // ngOnInit re-enabled the loading state after beforeEach
+      component.openEditProfile();
+      fixture.detectChanges();
+
+      (fixture.nativeElement.querySelector('.modal-dialog') as HTMLElement).click();
+      (fixture.nativeElement.querySelector('#edit-profile-title') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(component.isEditProfileOpen()).toBe(true);
+    });
   });
 
   describe('reviews', () => {
