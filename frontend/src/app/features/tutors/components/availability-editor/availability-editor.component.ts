@@ -1,4 +1,6 @@
-import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -22,6 +24,9 @@ export function parseUtc(value: string): number {
 export class AvailabilityEditorComponent implements OnInit {
   private readonly tutorService = inject(TutorService);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  // The latest load wins: starting a new one cancels the previous request still in flight.
+  private availabilityLoad?: Subscription;
   readonly userContext = inject(UserContextService);
 
   @Input() tutorId: string = '';
@@ -63,7 +68,7 @@ export class AvailabilityEditorComponent implements OnInit {
     };
 
     if (this.route?.paramMap) {
-      this.route.paramMap.subscribe((params) => {
+      this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
         handleId(params.get('id'));
       });
     } else {
@@ -73,6 +78,7 @@ export class AvailabilityEditorComponent implements OnInit {
   }
 
   loadTutorAvailability(): void {
+    this.availabilityLoad?.unsubscribe();
     if (!this.tutorId) {
       this.tutorId = this.userContext.tutorId();
     }
@@ -86,23 +92,26 @@ export class AvailabilityEditorComponent implements OnInit {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.tutorService.getTutorById(this.tutorId).subscribe({
-      next: (tutor: TutorDetailsResponse) => {
-        const normalized = (tutor.availability || []).map(s => ({
-          start: new Date(parseUtc(s.start)).toISOString(),
-          end: new Date(parseUtc(s.end)).toISOString()
-        }));
-        this.slots.set(normalized);
-        this.hasUnsavedChanges.set(false);
-        this.isLoading.set(false);
-        this.setDefaultSlotTimes();
-      },
-      error: () => {
-        this.errorMessage.set('Could not load tutor availability. Please verify the tutor ID.');
-        this.isLoading.set(false);
-        this.setDefaultSlotTimes();
-      }
-    });
+    this.availabilityLoad = this.tutorService
+      .getTutorById(this.tutorId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tutor: TutorDetailsResponse) => {
+          const normalized = (tutor.availability || []).map(s => ({
+            start: new Date(parseUtc(s.start)).toISOString(),
+            end: new Date(parseUtc(s.end)).toISOString()
+          }));
+          this.slots.set(normalized);
+          this.hasUnsavedChanges.set(false);
+          this.isLoading.set(false);
+          this.setDefaultSlotTimes();
+        },
+        error: () => {
+          this.errorMessage.set('Could not load tutor availability. Please verify the tutor ID.');
+          this.isLoading.set(false);
+          this.setDefaultSlotTimes();
+        }
+      });
   }
 
   setDefaultSlotTimes(): void {
@@ -220,25 +229,28 @@ export class AvailabilityEditorComponent implements OnInit {
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
-    this.tutorService.updateAvailability(this.tutorId, { availability: this.slots() }).subscribe({
-      next: () => {
-        this.isSaving.set(false);
-        this.hasUnsavedChanges.set(false);
-        this.successMessage.set('Availability intervals updated and saved successfully.');
-      },
-      error: (err: any) => {
-        this.isSaving.set(false);
-        const serverDesc = err?.error?.description || err?.error?.detail || err?.error?.title;
-        let message = serverDesc;
-        if (!message) {
-          message = err?.message || 'Failed to update availability on server. Please check your connection.';
+    this.tutorService
+      .updateAvailability(this.tutorId, { availability: this.slots() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isSaving.set(false);
+          this.hasUnsavedChanges.set(false);
+          this.successMessage.set('Availability intervals updated and saved successfully.');
+        },
+        error: (err: any) => {
+          this.isSaving.set(false);
+          const serverDesc = err?.error?.description || err?.error?.detail || err?.error?.title;
+          let message = serverDesc;
+          if (!message) {
+            message = err?.message || 'Failed to update availability on server. Please check your connection.';
+          }
+          if (serverDesc && (serverDesc.includes('suprapun') || serverDesc.includes('overlap'))) {
+            message = `Overlapping intervals detected on server: ${serverDesc}. Please adjust or remove conflicting intervals.`;
+          }
+          this.errorMessage.set(message);
         }
-        if (serverDesc && (serverDesc.includes('suprapun') || serverDesc.includes('overlap'))) {
-          message = `Overlapping intervals detected on server: ${serverDesc}. Please adjust or remove conflicting intervals.`;
-        }
-        this.errorMessage.set(message);
-      }
-    });
+      });
   }
 
   formatReadableRange(startStr: string, endStr: string): string {

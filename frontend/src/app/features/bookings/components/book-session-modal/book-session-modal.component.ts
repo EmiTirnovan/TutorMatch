@@ -4,12 +4,14 @@ import {
   Component,
   ElementRef,
   OnInit,
+  DestroyRef,
   inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -34,6 +36,7 @@ import { keepTabFocusInside, restoreFocusOnDestroy } from '../../../../core/util
 })
 export class BookSessionModalComponent implements OnInit, AfterViewInit {
   private readonly sessionService = inject(SessionService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly userContext = inject(UserContextService);
   private readonly picker = viewChild(LocationPickerMapComponent);
   private readonly dialog = viewChild.required<ElementRef<HTMLElement>>('dialog');
@@ -138,6 +141,7 @@ export class BookSessionModalComponent implements OnInit, AfterViewInit {
           longitude: location!.lng,
         }),
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (session) => this.booked.emit(session),
         error: (err: HttpErrorResponse) => this.handleError(err),

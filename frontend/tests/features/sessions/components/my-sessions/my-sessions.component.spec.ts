@@ -450,4 +450,28 @@ describe('MySessionsComponent', () => {
       expect(component.isLoading()).toBe(true);
     });
   });
+
+  describe('teardown', () => {
+    it('Given_PendingSessionsRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      const pending = new Subject<SessionResponse[]>();
+      sessionService.getMySessions.mockReturnValue(pending);
+
+      component.loadSessions();
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
+
+    it('Given_PendingCompleteRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      const pending = new Subject<unknown>();
+      sessionService.completeSession.mockReturnValue(pending);
+
+      component.onCompleteSession(mockSessions[1]);
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
+  });
 });

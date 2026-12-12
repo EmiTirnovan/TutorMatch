@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { RegisterComponent } from '../../../src/app/features/auth/components/register/register.component';
 import { AuthService } from '../../../src/app/core/services/auth.service';
 
@@ -138,6 +138,37 @@ describe('RegisterComponent', () => {
       role: 'Tutor'
     });
     expect(router.navigateByUrl).toHaveBeenCalledWith('/sessions');
+  });
+
+  describe('teardown', () => {
+    it('Given_PendingRegisterRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      const pending = new Subject<never>();
+      authService.register.mockReturnValue(pending);
+      component.registerForm.setValue({
+        fullName: 'Andrei Popa',
+        email: 'andrei@tutormatch.ro',
+        password: 'password123',
+        confirmPassword: 'password123',
+        role: 'Student'
+      });
+
+      component.onSubmit();
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
+
+    it('Given_PendingGoogleRegisterRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      const pending = new Subject<never>();
+      authService.loginWithGoogle.mockReturnValue(pending);
+
+      component.onGoogleRegister('google-credential');
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
   });
 });
 

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { LoginComponent } from '../../../src/app/features/auth/components/login/login.component';
 import { AuthService } from '../../../src/app/core/services/auth.service';
 
@@ -126,5 +126,30 @@ describe('LoginComponent', () => {
 
   it('Given_Component_When_AfterViewInit_Then_RendersGoogleButton', () => {
     expect(authService.renderGoogleButton).toHaveBeenCalled();
+  });
+
+  describe('teardown', () => {
+    it('Given_PendingLoginRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      const pending = new Subject<never>();
+      authService.login.mockReturnValue(pending);
+      component.loginForm.setValue({ email: 'alex@example.com', password: 'password123' });
+
+      component.onSubmit();
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
+
+    it('Given_PendingGoogleLoginRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      const pending = new Subject<never>();
+      authService.loginWithGoogle.mockReturnValue(pending);
+
+      component.onGoogleLogin('google-credential');
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
   });
 });

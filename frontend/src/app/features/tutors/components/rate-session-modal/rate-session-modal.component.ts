@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { AfterViewInit, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, computed, DestroyRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RateSessionRequest } from '../../../../core/models/tutor-search.models';
 import { TutorService } from '../../../../core/services/tutor.service';
@@ -17,6 +18,7 @@ const COMPLETED_STATUS = 'Completed';
 })
 export class RateSessionModalComponent implements AfterViewInit {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly tutorService = inject(TutorService);
   private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
 
@@ -70,21 +72,24 @@ export class RateSessionModalComponent implements AfterViewInit {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
-    this.tutorService.rateSession(this.tutorId(), this.sessionId(), this.studentId(), request).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.isRated.set(true);
-        this.rated.emit(request);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isSubmitting.set(false);
-        if (error.status === 409) {
+    this.tutorService
+      .rateSession(this.tutorId(), this.sessionId(), this.studentId(), request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
           this.isRated.set(true);
-          this.alreadyRated.emit();
+          this.rated.emit(request);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isSubmitting.set(false);
+          if (error.status === 409) {
+            this.isRated.set(true);
+            this.alreadyRated.emit();
+          }
+          this.errorMessage.set(error.error?.detail ?? 'The rating could not be saved. Please try again.');
         }
-        this.errorMessage.set(error.error?.detail ?? 'The rating could not be saved. Please try again.');
-      }
-    });
+      });
   }
 
   close(): void {

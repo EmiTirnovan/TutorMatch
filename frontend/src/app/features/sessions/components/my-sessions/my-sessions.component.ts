@@ -4,9 +4,11 @@ import {
   OnInit,
   computed,
   effect,
+  DestroyRef,
   inject,
   signal
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -43,6 +45,7 @@ export type SessionTab = 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
 })
 export class MySessionsComponent implements OnInit {
   private readonly sessionService = inject(SessionService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly userContext = inject(UserContextService);
   readonly timeProvider = inject(TimeProvider);
 
@@ -128,21 +131,24 @@ export class MySessionsComponent implements OnInit {
 
     const apiRole = role === 'student' ? 'Student' : 'Tutor';
 
-    this.sessionService.getMySessions(userId, apiRole).subscribe({
-      next: (sessions) => {
-        this.sessions.set(sessions);
-        this.isLoading.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.isLoading.set(false);
-        const description =
-          err.error?.description ||
-          err.error?.detail ||
-          err.message ||
-          'Failed to load sessions. Please try again.';
-        this.errorMessage.set(description);
-      }
-    });
+    this.sessionService
+      .getMySessions(userId, apiRole)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (sessions) => {
+          this.sessions.set(sessions);
+          this.isLoading.set(false);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.isLoading.set(false);
+          const description =
+            err.error?.description ||
+            err.error?.detail ||
+            err.message ||
+            'Failed to load sessions. Please try again.';
+          this.errorMessage.set(description);
+        }
+      });
   }
 
   retry(): void {
@@ -169,20 +175,23 @@ export class MySessionsComponent implements OnInit {
     this.errorMessage.set(null);
     this.actionSuccessMessage.set(null);
 
-    this.sessionService.completeSession(session.id, this.userContext.tutorId()).subscribe({
-      next: () => {
-        this.actionSuccessMessage.set('Session marked as completed successfully.');
-        this.loadSessions();
-      },
-      error: (err: HttpErrorResponse) => {
-        const description =
-          err.error?.description ||
-          err.error?.detail ||
-          err.message ||
-          'Failed to mark session as completed.';
-        this.errorMessage.set(description);
-      }
-    });
+    this.sessionService
+      .completeSession(session.id, this.userContext.tutorId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.actionSuccessMessage.set('Session marked as completed successfully.');
+          this.loadSessions();
+        },
+        error: (err: HttpErrorResponse) => {
+          const description =
+            err.error?.description ||
+            err.error?.detail ||
+            err.message ||
+            'Failed to mark session as completed.';
+          this.errorMessage.set(description);
+        }
+      });
   }
 
   // Rate session flow (for student)

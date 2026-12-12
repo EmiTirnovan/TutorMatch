@@ -2,10 +2,12 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  DestroyRef,
   inject,
   signal,
   viewChild
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
@@ -45,6 +47,7 @@ const initialRoleFrom = (param: string | null): 'Student' | 'Tutor' =>
 })
 export class RegisterComponent implements AfterViewInit {
   private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -97,6 +100,7 @@ export class RegisterComponent implements AfterViewInit {
         password: password!,
         role: role || 'Student'
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.isLoading.set(false);
@@ -121,6 +125,7 @@ export class RegisterComponent implements AfterViewInit {
 
     this.authService
       .loginWithGoogle({ credential, role })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.isLoading.set(false);

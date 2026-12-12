@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject, signal, computed } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -16,6 +17,7 @@ import { SubjectAutocompleteComponent } from '../subject-autocomplete/subject-au
 })
 export class EditProfileComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   readonly userContext = inject(UserContextService);
   private readonly tutorService = inject(TutorService);
   private readonly studentService = inject(StudentService);
@@ -61,7 +63,7 @@ export class EditProfileComponent implements OnInit {
 
     if (this.isTutor()) {
       const tutorId = this.userContext.tutorId();
-      this.tutorService.getTutorById(tutorId).subscribe({
+      this.tutorService.getTutorById(tutorId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: tutor => {
           this.profileForm.patchValue({
             name: tutor.name,
@@ -86,38 +88,41 @@ export class EditProfileComponent implements OnInit {
       });
     } else {
       const studentId = this.userContext.studentId();
-      this.studentService.getStudentById(studentId).subscribe({
-        next: student => {
-          this.profileForm.patchValue({
-            name: student.name,
-            email: student.email
-          });
-          const savedInterests = localStorage.getItem(`student_subjects_${studentId}`);
-          if (savedInterests) {
-            try {
-              this.subjects.set(JSON.parse(savedInterests));
-            } catch {
-              this.subjects.set([]);
+      this.studentService
+        .getStudentById(studentId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: student => {
+            this.profileForm.patchValue({
+              name: student.name,
+              email: student.email
+            });
+            const savedInterests = localStorage.getItem(`student_subjects_${studentId}`);
+            if (savedInterests) {
+              try {
+                this.subjects.set(JSON.parse(savedInterests));
+              } catch {
+                this.subjects.set([]);
+              }
             }
-          }
-          this.isLoading.set(false);
-        },
-        error: () => {
-          this.profileForm.patchValue({
-            name: this.userContext.studentName(),
-            email: 'student@example.com'
-          });
-          const savedInterests = localStorage.getItem(`student_subjects_${studentId}`);
-          if (savedInterests) {
-            try {
-              this.subjects.set(JSON.parse(savedInterests));
-            } catch {
-              this.subjects.set([]);
+            this.isLoading.set(false);
+          },
+          error: () => {
+            this.profileForm.patchValue({
+              name: this.userContext.studentName(),
+              email: 'student@example.com'
+            });
+            const savedInterests = localStorage.getItem(`student_subjects_${studentId}`);
+            if (savedInterests) {
+              try {
+                this.subjects.set(JSON.parse(savedInterests));
+              } catch {
+                this.subjects.set([]);
+              }
             }
+            this.isLoading.set(false);
           }
-          this.isLoading.set(false);
-        }
-      });
+        });
     }
   }
 
@@ -163,7 +168,7 @@ export class EditProfileComponent implements OnInit {
         bio: formValues.bio.trim(),
         hourlyRate: Number(formValues.hourlyRate),
         subjects: this.subjects()
-      }).subscribe({
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.isSaving.set(false);
           this.userContext.tutorName.set(formValues.name.trim());
@@ -179,7 +184,7 @@ export class EditProfileComponent implements OnInit {
       const studentId = this.userContext.studentId();
       this.studentService.updateStudentProfile(studentId, {
         name: formValues.name.trim()
-      }).subscribe({
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.isSaving.set(false);
           this.userContext.studentName.set(formValues.name.trim());

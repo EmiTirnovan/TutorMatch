@@ -79,6 +79,8 @@ export class SubjectAutocompleteComponent implements OnInit, ControlValueAccesso
     const target = event.target as HTMLInputElement;
     const val = target ? target.value : (this.queryControl.value || '');
     this.onChange(val);
+    // The highlighted option belongs to the suggestions of the previous text.
+    this.activeIndex.set(-1);
   }
 
   ngOnInit(): void {
@@ -152,42 +154,70 @@ export class SubjectAutocompleteComponent implements OnInit, ControlValueAccesso
   }
 
   onKeyDown(event: KeyboardEvent): void {
-    if (this.disabled() || this.queryControl.disabled) return;
+    if (this.isInputDisabled()) return;
 
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      if (!this.isOpen() && this.suggestions().length > 0) {
-        this.isOpen.set(true);
-      }
-      const count = this.suggestions().length;
-      if (count > 0) {
-        const next = this.activeIndex() + 1;
-        this.activeIndex.set(next < count ? next : 0);
-      }
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      const count = this.suggestions().length;
-      if (count > 0) {
-        const prev = this.activeIndex() - 1;
-        this.activeIndex.set(prev >= 0 ? prev : count - 1);
-      }
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      const currentIdx = this.activeIndex();
-      if (currentIdx >= 0 && currentIdx < this.suggestions().length) {
-        this.selectSubject(this.suggestions()[currentIdx]);
-      } else {
-        const query = (this.queryControl.value || '').trim();
-        if (query && this.allowCustom()) {
-          this.selectSubject(query);
-        }
-      }
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      this.closeDropdown();
+    switch (event.key) {
+      case 'ArrowDown':
+        this.onArrowDown(event);
+        break;
+      case 'ArrowUp':
+        this.onArrowUp(event);
+        break;
+      case 'Enter':
+        this.onEnter(event);
+        break;
+      case 'Escape':
+        this.onEscape(event);
+        break;
+      case 'Tab':
+        this.closeDropdown();
+        break;
     }
   }
 
+  private isInputDisabled(): boolean {
+    return this.disabled() || this.queryControl.disabled;
+  }
+
+  private onArrowDown(event: KeyboardEvent): void {
+    event.preventDefault();
+    const count = this.suggestions().length;
+    if (count === 0) return;
+
+    this.isOpen.set(true);
+    const next = this.activeIndex() + 1;
+    this.activeIndex.set(next < count ? next : 0);
+  }
+
+  private onArrowUp(event: KeyboardEvent): void {
+    event.preventDefault();
+    const count = this.suggestions().length;
+    if (count === 0) return;
+
+    const prev = this.activeIndex() - 1;
+    this.activeIndex.set(prev >= 0 ? prev : count - 1);
+  }
+
+  private onEnter(event: KeyboardEvent): void {
+    // Keeps Enter from submitting a parent form.
+    event.preventDefault();
+    const activeSuggestion = this.activeSuggestion();
+    if (activeSuggestion !== undefined) {
+      this.selectSubject(activeSuggestion);
+    } else {
+      this.addCustomFromInput();
+    }
+  }
+
+  private onEscape(event: KeyboardEvent): void {
+    event.preventDefault();
+    this.closeDropdown();
+  }
+
+  private activeSuggestion(): string | undefined {
+    const index = this.activeIndex();
+    return index >= 0 ? this.suggestions()[index] : undefined;
+  }
   selectSubject(subject: string): void {
     const trimmed = subject.trim();
     if (!trimmed) return;
