@@ -353,4 +353,14 @@ describe('BookSessionModalComponent', () => {
       });
     });
   });
+
+  it('Given_PendingBookingRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+    component.confirm();
+    const request = httpMock.expectOne('/api/v2/sessions');
+    expect(request.cancelled).toBe(false);
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
 });

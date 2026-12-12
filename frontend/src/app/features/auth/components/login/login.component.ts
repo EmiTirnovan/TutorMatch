@@ -2,10 +2,12 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  DestroyRef,
   inject,
   signal,
   viewChild
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import {
   FormControl,
@@ -25,6 +27,7 @@ import { AuthService } from '../../../../core/services/auth.service';
 })
 export class LoginComponent implements AfterViewInit {
   private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -82,6 +85,7 @@ export class LoginComponent implements AfterViewInit {
         email: email!.trim(),
         password: password!
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.isLoading.set(false);
@@ -104,6 +108,7 @@ export class LoginComponent implements AfterViewInit {
 
     this.authService
       .loginWithGoogle({ credential })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.isLoading.set(false);

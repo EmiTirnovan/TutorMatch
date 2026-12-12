@@ -365,4 +365,16 @@ describe('RateSessionModalComponent', () => {
     expect(query('.alert-danger')).toBeNull();
     expect(query('.alert-success')).not.toBeNull();
   });
+
+  it('Given_PendingRatingRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+    const pending = new Subject<void>();
+    createModal('Completed', pending);
+
+    component.selectScore(4);
+    component.submit();
+    expect(pending.observed).toBe(true);
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
+  });
 });

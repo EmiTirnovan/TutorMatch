@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { EditProfileComponent } from '../../../../../src/app/features/tutors/components/edit-profile/edit-profile.component';
 import { TutorService } from '../../../../../src/app/core/services/tutor.service';
 import { StudentService } from '../../../../../src/app/core/services/student.service';
@@ -171,6 +171,49 @@ describe('EditProfileComponent', () => {
       });
       expect(userContext.studentName()).toBe('Maria Ionescu MSc');
       expect(component.successMessage()).toContain('Student profile updated successfully');
+    });
+  });
+
+  describe('teardown', () => {
+    it('Given_PendingTutorProfileRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      userContext.setRole('tutor');
+      userContext.setTutorId('tutor-123');
+      const pending = new Subject<TutorDetailsResponse>();
+      vi.spyOn(tutorService, 'getTutorById').mockReturnValue(pending);
+
+      fixture.detectChanges();
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
+
+    it('Given_PendingStudentProfileRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      userContext.setRole('student');
+      userContext.setStudentId('student-1');
+      const pending = new Subject<{ id: string; name: string; email: string }>();
+      vi.spyOn(studentService, 'getStudentById').mockReturnValue(pending as never);
+
+      fixture.detectChanges();
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
+    });
+
+    it('Given_PendingSaveRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+      userContext.setRole('tutor');
+      userContext.setTutorId('tutor-123');
+      vi.spyOn(tutorService, 'getTutorById').mockReturnValue(of(mockTutorData));
+      fixture.detectChanges();
+      const pending = new Subject<void>();
+      vi.spyOn(tutorService, 'updateTutor').mockReturnValue(pending);
+
+      component.onSubmit();
+      expect(pending.observed).toBe(true);
+      fixture.destroy();
+
+      expect(pending.observed).toBe(false);
     });
   });
 });

@@ -193,4 +193,209 @@ describe('SubjectAutocompleteComponent', () => {
     const errorNotice = fixture.nativeElement.querySelector('.error-notice');
     expect(errorNotice).toBeTruthy();
   });
+
+  describe('keyboard behavior', () => {
+    function openWithSuggestions(): void {
+      component.queryControl.setValue('alg');
+      vi.advanceTimersByTime(200);
+      fixture.detectChanges();
+    }
+
+    function press(key: string): KeyboardEvent {
+      const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+      const event = new KeyboardEvent('keydown', { key, cancelable: true });
+      input.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    it('Given_NoActiveOption_When_PressingArrowUp_Then_SelectsLastSuggestion', () => {
+      openWithSuggestions();
+
+      const event = press('ArrowUp');
+
+      expect(component.activeIndex()).toBe(2);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('Given_LastOptionActive_When_PressingArrowDown_Then_WrapsToFirst', () => {
+      openWithSuggestions();
+      press('ArrowUp'); // last (index 2)
+
+      press('ArrowDown');
+
+      expect(component.activeIndex()).toBe(0);
+    });
+
+    it('Given_FirstOptionActive_When_PressingArrowUp_Then_WrapsToLast', () => {
+      openWithSuggestions();
+      press('ArrowDown'); // first (index 0)
+
+      press('ArrowUp');
+
+      expect(component.activeIndex()).toBe(2);
+    });
+
+    it('Given_ClosedListWithSuggestions_When_PressingArrowDown_Then_ReopensAndActivatesFirst', () => {
+      openWithSuggestions();
+      press('Escape');
+      expect(component.isOpen()).toBe(false);
+
+      press('ArrowDown');
+
+      expect(component.isOpen()).toBe(true);
+      expect(component.activeIndex()).toBe(0);
+    });
+
+    it('Given_ClosedListWithSuggestions_When_PressingArrowUp_Then_DoesNotReopenList', () => {
+      openWithSuggestions();
+      press('Escape');
+
+      press('ArrowUp');
+
+      expect(component.isOpen()).toBe(false);
+    });
+
+    it('Given_NoSuggestions_When_PressingArrows_Then_KeepsStateButPreventsDefault', () => {
+      const down = press('ArrowDown');
+      const up = press('ArrowUp');
+
+      expect(component.activeIndex()).toBe(-1);
+      expect(component.isOpen()).toBe(false);
+      expect(down.defaultPrevented).toBe(true);
+      expect(up.defaultPrevented).toBe(true);
+    });
+
+    it('Given_ActiveOption_When_PressingEnter_Then_PreventsDefaultSoParentFormIsNotSubmitted', () => {
+      openWithSuggestions();
+      press('ArrowDown');
+
+      const event = press('Enter');
+
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('Given_CustomNotAllowedAndNoActiveOption_When_PressingEnter_Then_EmitsNothingButPreventsDefault', () => {
+      fixture.componentRef.setInput('allowCustom', false);
+      const emitted: string[] = [];
+      component.subjectSelected.subscribe((v) => emitted.push(v));
+      component.queryControl.setValue('Quantum Computing');
+      vi.advanceTimersByTime(200);
+      fixture.detectChanges();
+
+      const event = press('Enter');
+
+      expect(emitted).toEqual([]);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('Given_EmptyQuery_When_PressingEnter_Then_EmitsNothing', () => {
+      const emitted: string[] = [];
+      component.subjectSelected.subscribe((v) => emitted.push(v));
+
+      const event = press('Enter');
+
+      expect(emitted).toEqual([]);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('Given_OpenList_When_PressingEscape_Then_PreventsDefaultAndResetsActiveOption', () => {
+      openWithSuggestions();
+      press('ArrowDown');
+
+      const event = press('Escape');
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(component.isOpen()).toBe(false);
+      expect(component.activeIndex()).toBe(-1);
+    });
+
+    it('Given_DisabledInput_When_PressingKeys_Then_IgnoresThemAndDoesNotPreventDefault', () => {
+      openWithSuggestions();
+      fixture.componentRef.setInput('disabled', true);
+      fixture.detectChanges();
+
+      const event = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+      component.onKeyDown(event);
+
+      expect(component.activeIndex()).toBe(-1);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('Given_DisabledFormControl_When_PressingEnter_Then_IgnoresKeyAndEmitsNothing', () => {
+      const emitted: string[] = [];
+      component.subjectSelected.subscribe((v) => emitted.push(v));
+      component.queryControl.setValue('Quantum Computing');
+      component.setDisabledState(true);
+
+      const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+      component.onKeyDown(event);
+
+      expect(emitted).toEqual([]);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('Given_OpenList_When_PressingUnhandledKey_Then_LeavesStateAndDefaultUntouched', () => {
+      openWithSuggestions();
+      press('ArrowDown');
+
+      const event = press('a');
+
+      expect(component.activeIndex()).toBe(0);
+      expect(component.isOpen()).toBe(true);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('Given_OpenList_When_PressingTab_Then_ClosesListWithoutSelectingOrBlockingFocus', () => {
+      const emitted: string[] = [];
+      component.subjectSelected.subscribe((v) => emitted.push(v));
+      openWithSuggestions();
+      press('ArrowDown'); // highlights "Algoritmi" but it must not be picked
+
+      const event = press('Tab');
+
+      expect(component.isOpen()).toBe(false);
+      expect(component.activeIndex()).toBe(-1);
+      expect(component.queryControl.value).toBe('alg');
+      expect(emitted).toEqual([]);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('Given_ClosedListAndNoSuggestions_When_PressingTab_Then_DoesNothingAndKeepsDefault', () => {
+      const event = press('Tab');
+
+      expect(component.isOpen()).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('Given_ActiveOption_When_TextChanges_Then_ClearsHighlightButKeepsSuggestions', () => {
+      openWithSuggestions();
+      press('ArrowDown');
+      const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+      expect(input.getAttribute('aria-activedescendant')).toBe('subject-autocomplete-input-option-0');
+
+      input.value = 'alge';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(component.activeIndex()).toBe(-1);
+      expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+      expect(component.suggestions()).toEqual(['Algoritmi', 'Arhitectura', 'Algebra']);
+      expect(component.isOpen()).toBe(true);
+    });
+
+    it('Given_StaleHighlight_When_TextChangesAndEnterIsPressed_Then_UsesTypedTextNotOldSuggestion', () => {
+      let selected: string | undefined;
+      component.subjectSelected.subscribe((v) => (selected = v));
+      openWithSuggestions();
+      press('ArrowDown'); // "Algoritmi" highlighted for the old text
+
+      const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+      input.value = 'alge';
+      input.dispatchEvent(new Event('input'));
+      press('Enter'); // new suggestions have not arrived yet
+
+      expect(selected).toBe('alge');
+    });
+  });
 });

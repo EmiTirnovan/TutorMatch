@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CancelSessionModalComponent } from '../../../../../src/app/features/sessions/components/cancel-session-modal/cancel-session-modal.component';
 import { SessionService } from '../../../../../src/app/core/services/session.service';
 import { TimeProvider } from '../../../../../src/app/core/services/time-provider.service';
@@ -171,5 +171,17 @@ describe('CancelSessionModalComponent', () => {
 
       expect(closedEmitted).toBe(true);
     });
+  });
+
+  it('Given_PendingCancellationRequest_When_ComponentDestroyed_Then_CancelsTheRequest', () => {
+    const pending = new Subject<never>();
+    sessionService.cancelSession.mockReturnValue(pending);
+    createComponent();
+
+    component.confirmCancellation();
+    expect(pending.observed).toBe(true);
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
   });
 });

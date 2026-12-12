@@ -1,4 +1,6 @@
-import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -37,6 +39,10 @@ export class TutorProfileComponent implements OnInit {
   private readonly sessionService = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  // The latest load wins: starting a new one cancels the previous request still in flight.
+  private tutorLoad?: Subscription;
+  private sessionsLoad?: Subscription;
   readonly userContext = inject(UserContextService);
   private readonly slotsHeading = viewChild<ElementRef<HTMLElement>>('slotsHeading');
 
@@ -84,7 +90,7 @@ export class TutorProfileComponent implements OnInit {
     };
 
     if (this.route?.paramMap) {
-      this.route.paramMap.subscribe((params) => {
+      this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
         handleId(params.get('id'));
       });
     } else {
@@ -94,37 +100,47 @@ export class TutorProfileComponent implements OnInit {
   }
 
   loadTutor(id: string): void {
+    // Params can change while this component stays alive (same route, other id): drop the stale requests.
+    this.tutorLoad?.unsubscribe();
+    this.sessionsLoad?.unsubscribe();
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.tutorService.getTutorById(id).subscribe({
-      next: (data: TutorDetailsResponse) => {
-        this.tutor.set(data);
-        this.isLoading.set(false);
-        this.loadBookedSessions(data.id);
-      },
-      error: (err) => {
-        this.isLoading.set(false);
-        this.tutor.set(null);
-        this.errorMessage.set(err?.error?.detail || err?.error?.message || 'Tutor profile not found.');
-      }
-    });
+    this.tutorLoad = this.tutorService
+      .getTutorById(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data: TutorDetailsResponse) => {
+          this.tutor.set(data);
+          this.isLoading.set(false);
+          this.loadBookedSessions(data.id);
+        },
+        error: (err) => {
+          this.isLoading.set(false);
+          this.tutor.set(null);
+          this.errorMessage.set(err?.error?.detail || err?.error?.message || 'Tutor profile not found.');
+        }
+      });
   }
 
   loadBookedSessions(tutorId: string): void {
+    this.sessionsLoad?.unsubscribe();
     this.slotsLoading.set(true);
     this.slotsError.set(false);
 
-    this.sessionService.getBookedSessionsForTutor(tutorId).subscribe({
-      next: sessions => {
-        this.bookedSessions.set(sessions);
-        this.slotsLoading.set(false);
-      },
-      error: () => {
-        this.slotsError.set(true);
-        this.slotsLoading.set(false);
-      }
-    });
+    this.sessionsLoad = this.sessionService
+      .getBookedSessionsForTutor(tutorId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: sessions => {
+          this.bookedSessions.set(sessions);
+          this.slotsLoading.set(false);
+        },
+        error: () => {
+          this.slotsError.set(true);
+          this.slotsLoading.set(false);
+        }
+      });
   }
 
   onBooked(tutorId: string): void {
@@ -226,7 +242,7 @@ export class TutorProfileComponent implements OnInit {
       bio,
       hourlyRate,
       subjects
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.tutor.update(curr => curr ? {
           ...curr,

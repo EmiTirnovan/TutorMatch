@@ -4,12 +4,14 @@ import {
   Component,
   ElementRef,
   computed,
+  DestroyRef,
   inject,
   input,
   output,
   signal,
   viewChild
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionResponse } from '../../../../core/models/session.models';
@@ -27,6 +29,7 @@ import { keepTabFocusInside, restoreFocusOnDestroy } from '../../../../core/util
 })
 export class CancelSessionModalComponent implements AfterViewInit {
   private readonly sessionService = inject(SessionService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly timeProvider = inject(TimeProvider);
 
   private readonly dialog = viewChild.required<ElementRef<HTMLElement>>('dialog');
@@ -84,22 +87,25 @@ export class CancelSessionModalComponent implements AfterViewInit {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
-    this.sessionService.cancelSession(this.session().id, this.requesterId()).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.cancelled.emit(this.session());
-        this.closed.emit();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.isSubmitting.set(false);
-        const description =
-          err.error?.description ||
-          err.error?.detail ||
-          err.message ||
-          'Failed to cancel session. Please try again.';
-        this.errorMessage.set(description);
-      }
-    });
+    this.sessionService
+      .cancelSession(this.session().id, this.requesterId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isSubmitting.set(false);
+          this.cancelled.emit(this.session());
+          this.closed.emit();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.isSubmitting.set(false);
+          const description =
+            err.error?.description ||
+            err.error?.detail ||
+            err.message ||
+            'Failed to cancel session. Please try again.';
+          this.errorMessage.set(description);
+        }
+      });
   }
 
   close(): void {
