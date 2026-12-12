@@ -29,14 +29,23 @@ dotnet test TutorMatch/TutorMatch.sln --filter "Category=Integration"
 
 d. **Generare raport de acoperire a codului cu Coverlet:**
 ```bash
-dotnet test TutorMatch/TutorMatch.sln --collect:"XPlat Code Coverage"
+dotnet test TutorMatch/TutorMatch.sln --collect:"XPlat Code Coverage" --results-directory ./coverage
 ```
 
 e. **Generare și vizualizare raport HTML cu ReportGenerator:**
 ```bash
-reportgenerator -reports:"**/coverage.cobertura.xml" -targetdir:"coveragereport" -reporttypes:Html
+dotnet tool install -g dotnet-reportgenerator-globaltool
+reportgenerator -reports:"coverage/**/coverage.cobertura.xml" -targetdir:"coveragereport" -reporttypes:"Html;TextSummary"
 ```
-*Cale de vizualizare raport:* Deschide fișierul `coveragereport/index.html` în orice browser web.
+*Cale de vizualizare raport:* Deschide fișierul `coveragereport/index.html` în orice browser web. Folderele `coverage/`, `coveragereport/` și `TestResults/` sunt generate local și ignorate de git.
+
+f. **Coverage frontend (Vitest):**
+```bash
+cd frontend && npx ng test --watch=false --coverage
+```
+Raportul se generează în `frontend/coverage/`.
+
+**Coverage în CI:** workflow-ul `.github/workflows/ci.yml` rulează testele backend cu Coverlet la fiecare PR, generează raportul cu ReportGenerator, îl afișează în sumarul job-ului (`$GITHUB_STEP_SUMMARY`) și îl publică ca artefact (`backend-coverage-report`). Build-ul pică dacă acoperirea pe linii scade sub **80%** (valoarea curentă raportată de ReportGenerator este ~84%; pragul se schimbă din variabila `MIN_LINE_COVERAGE`). Job-ul frontend publică raportul Vitest ca artefact `frontend-coverage-report`, fără prag.
 
 **Echipa:** Emi, Razvan, Cosmin, Valentin, Andrei  
 **Stadiu document:** împărțirea pe module (sprint-urile se stabilesc ulterior)
