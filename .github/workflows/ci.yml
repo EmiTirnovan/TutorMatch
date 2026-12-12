@@ -28,8 +28,43 @@ jobs:
       - name: Build solution
         run: dotnet build TutorMatch/TutorMatch.sln --no-restore --configuration Release
 
-      - name: Run unit and integration tests
-        run: dotnet test TutorMatch/TutorMatch.sln --no-build --configuration Release --verbosity normal
+      - name: Run unit and integration tests with coverage
+        run: >
+          dotnet test TutorMatch/TutorMatch.sln --no-build --configuration Release --verbosity normal
+          --collect:"XPlat Code Coverage" --results-directory ./coverage
+
+      - name: Generate coverage report
+        if: ${{ !cancelled() }}
+        uses: danielpalme/ReportGenerator-GitHub-Action@5.6.3
+        env:
+          # The tool targets older runtimes; let it run on whichever .NET is newest on the runner.
+          DOTNET_ROLL_FORWARD: Major
+        with:
+          reports: coverage/**/coverage.cobertura.xml
+          targetdir: coveragereport
+          reporttypes: Html;MarkdownSummaryGithub;JsonSummary
+
+      - name: Publish coverage summary
+        if: ${{ !cancelled() }}
+        run: cat coveragereport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage-report
+          path: coveragereport
+
+      - name: Enforce minimum line coverage
+        env:
+          MIN_LINE_COVERAGE: 80
+        run: |
+          coverage=$(jq '.summary.linecoverage' coveragereport/Summary.json)
+          echo "Line coverage: ${coverage}% (minimum ${MIN_LINE_COVERAGE}%)"
+          if awk "BEGIN { exit !($coverage < $MIN_LINE_COVERAGE) }"; then
+            echo "::error::Line coverage ${coverage}% is below the ${MIN_LINE_COVERAGE}% threshold."
+            exit 1
+          fi
 
   frontend:
     name: Frontend (Angular 21 Build & Test)
@@ -54,8 +89,15 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Run unit tests
-        run: npx ng test --watch=false
+      - name: Run unit tests with coverage
+        run: npx ng test --watch=false --coverage
+
+      - name: Upload frontend coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage-report
+          path: frontend/coverage
 
   docker-check:
     name: Verify Docker Build

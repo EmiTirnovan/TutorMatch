@@ -5,7 +5,7 @@ namespace TutorMatch.Tests.Features.Chat.Fakes;
 /// <summary>Returns scripted responses in order and records every request it receives.</summary>
 public sealed class FakeChatClient : IChatClient
 {
-    private readonly Queue<ChatResponse> _responses = new();
+    private readonly Queue<Func<ChatResponse>> _responses = new();
 
     public List<List<ChatMessage>> ReceivedMessages { get; } = [];
     public List<ChatOptions?> ReceivedOptions { get; } = [];
@@ -13,15 +13,24 @@ public sealed class FakeChatClient : IChatClient
 
     public FakeChatClient Replies(string text)
     {
-        _responses.Enqueue(new ChatResponse(new ChatMessage(ChatRole.Assistant, text)));
+        var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, text));
+        _responses.Enqueue(() => response);
+        return this;
+    }
+
+    /// <summary>Fails only the next scripted call, e.g. a timeout on the retry.</summary>
+    public FakeChatClient Throws(Exception exception)
+    {
+        _responses.Enqueue(() => throw exception);
         return this;
     }
 
     public FakeChatClient CallsTool(string toolName, IDictionary<string, object?> arguments)
     {
-        _responses.Enqueue(new ChatResponse(new ChatMessage(
+        var response = new ChatResponse(new ChatMessage(
             ChatRole.Assistant,
-            [new FunctionCallContent("call-1", toolName, arguments)])));
+            [new FunctionCallContent("call-1", toolName, arguments)]));
+        _responses.Enqueue(() => response);
         return this;
     }
 
@@ -38,7 +47,7 @@ public sealed class FakeChatClient : IChatClient
             throw ExceptionToThrow;
         }
 
-        return Task.FromResult(_responses.Dequeue());
+        return Task.FromResult(_responses.Dequeue()());
     }
 
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(

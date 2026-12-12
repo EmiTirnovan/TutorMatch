@@ -15,6 +15,10 @@ obj/
 TestResults/
 **/TestResults/
 coveragereport/
+**/coveragereport/
+coverage.cobertura.xml
+**/coverage.cobertura.xml
+/coverage/
 
 ## Visual Studio cache / temporary files
 .vs/
@@ -29,6 +33,9 @@ Desktop.ini
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
 
 ## Node and Angular outputs
 node_modules/

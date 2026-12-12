@@ -545,4 +545,102 @@ public class BookSessionCommandHandlerTests
         result.Error.Code.Should().Be("Session.MeetingLinkFailed");
         sessions.GetAll().Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task Given_meetingServiceTimesOut_When_handlingOnlineBooking_Then_returnsFailureAndRemovesSession()
+    {
+        var (handler, sessions, meetings, start, end) = CreateBookableSetup();
+        meetings.FailWith = new TaskCanceledException("Meet API timeout");
+        var command = new BookSessionCommand(StaticTutorId, StaticStudentId, start, end, Type: SessionType.Online);
+
+        var result = await handler.HandleAsync(command);
+
+        result.Error.Code.Should().Be("Session.MeetingLinkFailed");
+        sessions.GetAll().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Given_meetingServiceFailedOnce_When_anotherStudentBooksSameSlot_Then_tutorSlotWasFreedAndBookingSucceeds()
+    {
+        var sessionRepo = new FakeSessionRepository();
+        var tutorRepo = new FakeTutorRepository();
+        var studentRepo = new FakeStudentRepository();
+        var meetings = new FakeMeetingService();
+        var handler = new BookSessionCommandHandler(sessionRepo, tutorRepo, studentRepo, meetings);
+        var start = new DateTime(2026, 11, 2, 10, 0, 0);
+        var end = start.AddHours(1);
+        var tutor = new Tutor("Tutor", "tutor@test.com", "Bio", 50, StaticTutorId);
+        tutor.AddAvailability(new DateRange(start, end));
+        tutorRepo.Add(tutor);
+        studentRepo.Add(new Student(StaticStudentId, "Student 1", "student1@test.com"));
+        studentRepo.Add(new Student(StaticOtherStudentId, "Student 2", "student2@test.com"));
+        meetings.FailWith = new HttpRequestException("Google unavailable");
+        await handler.HandleAsync(new BookSessionCommand(StaticTutorId, StaticStudentId, start, end, Type: SessionType.Online));
+        meetings.FailWith = null;
+
+        var result = await handler.HandleAsync(new BookSessionCommand(StaticTutorId, StaticOtherStudentId, start, end, Type: SessionType.Online));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.MeetingLink.Should().Be(FakeMeetingService.LinkFor(result.Value.Id));
+        sessionRepo.GetAll().Should().ContainSingle().Which.Id.Should().Be(result.Value.Id);
+    }
+
+    [Fact]
+    public async Task Given_onlineCommandWithoutSubject_When_handlingBookSession_Then_usesDefaultMeetingTopic()
+    {
+        var (handler, _, meetings, start, end) = CreateBookableSetup();
+        var command = new BookSessionCommand(StaticTutorId, StaticStudentId, start, end, Type: SessionType.Online);
+
+        await handler.HandleAsync(command);
+
+        meetings.Calls.Should().ContainSingle().Which.Topic.Should().Be("Sesiune TutorMatch");
+    }
+
+    [Fact]
+    public async Task Given_physicalCommandWithOnlyLatitude_When_handlingBookSession_Then_returnsValidationError()
+    {
+        var (handler, sessions, _, start, end) = CreateBookableSetup();
+        var command = new BookSessionCommand(StaticTutorId, StaticStudentId, start, end,
+            Type: SessionType.Physical, LocationName: "Sala B224", Latitude: 45.7);
+
+        var result = await handler.HandleAsync(command);
+
+        result.Error.Code.Should().Be("Session.Validation");
+        result.Error.Description.Should().Contain("Latitude and Longitude");
+        sessions.GetAll().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Given_tutorHasCancelledSessionOnSameSlot_When_handlingBookSession_Then_R1DoesNotBlockBooking()
+    {
+        var (handler, sessions, _, start, end) = CreateBookableSetup();
+        var cancelled = new Session(StaticPastSession1Id, StaticTutorId, StaticOtherStudentId, new DateRange(start, end));
+        cancelled.Cancel();
+        sessions.Add(cancelled);
+
+        var result = await handler.HandleAsync(new BookSessionCommand(StaticTutorId, StaticStudentId, start, end));
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Given_tutorSessionEndingWhenNewOneStarts_When_handlingBookSession_Then_adjacentSlotIsNotAnOverlap()
+    {
+        var sessionRepo = new FakeSessionRepository();
+        var tutorRepo = new FakeTutorRepository();
+        var studentRepo = new FakeStudentRepository();
+        var handler = new BookSessionCommandHandler(sessionRepo, tutorRepo, studentRepo, new FakeMeetingService());
+        var tutor = new Tutor("Tutor", "tutor@test.com", "Bio", 50, StaticTutorId);
+        tutor.AddAvailability(new DateRange(new DateTime(2026, 11, 2, 8, 0, 0), new DateTime(2026, 11, 2, 18, 0, 0)));
+        tutorRepo.Add(tutor);
+        studentRepo.Add(new Student(StaticStudentId, "Student", "student@test.com"));
+        sessionRepo.Add(new Session(StaticPastSession1Id, StaticTutorId, StaticOtherStudentId,
+            new DateRange(new DateTime(2026, 11, 2, 9, 0, 0), new DateTime(2026, 11, 2, 10, 0, 0))));
+
+        var result = await handler.HandleAsync(new BookSessionCommand(StaticTutorId, StaticStudentId,
+            new DateTime(2026, 11, 2, 10, 0, 0), new DateTime(2026, 11, 2, 11, 0, 0)));
+
+        result.IsSuccess.Should().BeTrue();
+        sessionRepo.GetAll().Should().HaveCount(2);
+    }
 }
