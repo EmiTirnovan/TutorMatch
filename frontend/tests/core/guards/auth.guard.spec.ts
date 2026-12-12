@@ -1,11 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, UrlTree } from '@angular/router';
+import { UrlTree } from '@angular/router';
 import { authGuard } from '../../../src/app/core/guards/auth.guard';
 import { AuthService } from '../../../src/app/core/services/auth.service';
 
 describe('authGuard', () => {
   let authServiceMock: { isAuthenticated: ReturnType<typeof vi.fn> };
-  let router: Router;
 
   beforeEach(() => {
     authServiceMock = {
@@ -17,8 +16,6 @@ describe('authGuard', () => {
         { provide: AuthService, useValue: authServiceMock }
       ]
     });
-
-    router = TestBed.inject(Router);
   });
 
   it('Given_AuthenticatedUser_When_GuardRuns_Then_ReturnsTrue', () => {

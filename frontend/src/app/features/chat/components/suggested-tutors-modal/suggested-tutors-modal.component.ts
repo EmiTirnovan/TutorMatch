@@ -17,7 +17,7 @@ import { SuggestedTutorCardComponent } from '../suggested-tutor-card/suggested-t
   imports: [SuggestedTutorCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="modal-backdrop" (click)="onBackdropClick($event)">
+    <div class="modal-backdrop" role="presentation" (click)="onBackdropClick($event)">
       <div
         #dialog
         class="modal-dialog card"

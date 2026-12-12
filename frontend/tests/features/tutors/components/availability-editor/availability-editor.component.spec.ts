@@ -5,7 +5,6 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AvailabilityEditorComponent, parseUtc } from '../../../../../src/app/features/tutors/components/availability-editor/availability-editor.component';
 import { TutorService } from '../../../../../src/app/core/services/tutor.service';
-import { TutorDetailsResponse } from '../../../../../src/app/core/models/tutor.models';
 
 describe('AvailabilityEditorComponent', () => {
   let component: AvailabilityEditorComponent;

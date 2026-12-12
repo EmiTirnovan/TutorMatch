@@ -59,7 +59,7 @@ describe('CancelSessionModalComponent', () => {
     }).compileComponents();
   });
 
-  function createComponent(isLate: boolean = false): void {
+  function createComponent(isLate = false): void {
     timeProvider.isLateCancellation.mockReturnValue(isLate);
     timeProvider.isFreeCancellation.mockReturnValue(!isLate);
     timeProvider.hoursUntilStart.mockReturnValue(isLate ? 5 : 24);

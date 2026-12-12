@@ -14,7 +14,24 @@ import { environment } from '../../../environments/environment';
 
 const TOKEN_KEY = 'tutormatch_token';
 
-declare const google: any;
+// Minimal typing for the part of Google Identity Services used here (the script is loaded globally).
+interface GoogleCredentialResponse {
+  credential?: string;
+}
+
+interface GoogleIdentityServices {
+  accounts: {
+    id: {
+      initialize(config: {
+        client_id: string;
+        callback: (response: GoogleCredentialResponse) => void;
+      }): void;
+      renderButton(container: HTMLElement, options: Record<string, string>): void;
+    };
+  };
+}
+
+declare const google: GoogleIdentityServices | undefined;
 
 @Injectable({
   providedIn: 'root'
@@ -137,7 +154,7 @@ export class AuthService {
     try {
       google.accounts.id.initialize({
         client_id: clientId,
-        callback: (res: any) => {
+        callback: (res) => {
           if (res?.credential) {
             onSuccess(res.credential);
           }

@@ -187,6 +187,13 @@ export class TutorProfileComponent implements OnInit {
     this.editErrorMessage.set(null);
   }
 
+  onEditBackdropClick(event: MouseEvent): void {
+    // Only a click on the backdrop itself closes the modal, not clicks that bubble up from the dialog.
+    if (event.target === event.currentTarget) {
+      this.closeEditProfile();
+    }
+  }
+
   onEditSubjectSelected(subject: string): void {
     const trimmed = subject.trim();
     if (!trimmed) return;

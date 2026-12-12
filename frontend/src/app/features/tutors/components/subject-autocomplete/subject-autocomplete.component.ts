@@ -72,8 +72,9 @@ export class SubjectAutocompleteComponent implements OnInit, ControlValueAccesso
     return idx >= 0 ? `${this.inputId()}-option-${idx}` : undefined;
   });
 
-  private onChange: (value: string) => void = () => {};
-  private onTouched: () => void = () => {};
+  // No-ops until the forms API registers its callbacks through registerOnChange/registerOnTouched.
+  private onChange: (value: string) => void = () => undefined;
+  private onTouched: () => void = () => undefined;
 
   onInput(event: Event): void {
     const target = event.target as HTMLInputElement;
@@ -132,7 +133,7 @@ export class SubjectAutocompleteComponent implements OnInit, ControlValueAccesso
   }
 
   // ControlValueAccessor implementation
-  writeValue(obj: any): void {
+  writeValue(obj: unknown): void {
     const stringVal = obj !== null && obj !== undefined ? String(obj) : '';
     this.queryControl.setValue(stringVal, { emitEvent: false });
   }
