@@ -8,25 +8,39 @@
 		{ "key": "baseUrl", "value": "http://localhost:5245" },
 		{ "key": "tutorId", "value": "" },
 		{ "key": "tutorToDeleteId", "value": "" },
+		{ "key": "tutorToken", "value": "" },
+		{ "key": "studentToken", "value": "" },
+		{ "key": "tutorEmail", "value": "" },
+		{ "key": "studentEmail", "value": "" },
 		{ "key": "sessionId", "value": "" },
 		{ "key": "studentId", "value": "11111111-1111-1111-1111-111111111111" },
 		{ "key": "bookingDay", "value": "" }
 	],
 	"item": [
 		{
-			"name": "CreateTutor",
+			"name": "Auth",
 			"item": [
 				{
-					"name": "Happy – Create valid tutor (201)",
+					"name": "Happy – Register tutor account (201)",
 					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": ["pm.collectionVariables.set('tutorEmail', 'tutor.' + Date.now() + '@tutormatch.test');"],
+								"type": "text/javascript"
+							}
+						},
 						{
 							"listen": "test",
 							"script": {
 								"exec": [
 									"pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
 									"var json = pm.response.json();",
-									"pm.collectionVariables.set('tutorId', json.id);",
-									"pm.collectionVariables.set('tutorToDeleteId', json.id);"
+									"pm.test('Role is Tutor', function () { pm.expect(json.role).to.eql('Tutor'); });",
+									"// The tutor profile is created together with the account: Tutor.Id == User.Id.",
+									"pm.collectionVariables.set('tutorId', json.userId);",
+									"pm.collectionVariables.set('tutorToDeleteId', json.userId);",
+									"pm.collectionVariables.set('tutorToken', json.token);"
 								],
 								"type": "text/javascript"
 							}
@@ -37,18 +51,28 @@
 						"header": [{ "key": "Content-Type", "value": "application/json" }],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"name\": \"Ion Popescu\",\n  \"email\": \"ion@tutormatch.ro\",\n  \"bio\": \"Tutor experimentat la Algoritmi.\",\n  \"hourlyRate\": 80,\n  \"subjectIds\": [],\n  \"availability\": []\n}"
+							"raw": "{\n  \"email\": \"{{tutorEmail}}\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"Ion Popescu\",\n  \"role\": \"Tutor\"\n}"
 						},
-						"url": { "raw": "{{baseUrl}}/api/tutors", "host": ["{{baseUrl}}"], "path": ["api", "tutors"] }
+						"url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
 					}
 				},
 				{
-					"name": "Error – Create tutor with empty name (400)",
+					"name": "Happy – Register student account (201)",
 					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": ["pm.collectionVariables.set('studentEmail', 'student.' + Date.now() + '@tutormatch.test');"],
+								"type": "text/javascript"
+							}
+						},
 						{
 							"listen": "test",
 							"script": {
-								"exec": ["pm.test('Status is 400', function () { pm.response.to.have.status(400); });"],
+								"exec": [
+									"pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+									"pm.collectionVariables.set('studentToken', pm.response.json().token);"
+								],
 								"type": "text/javascript"
 							}
 						}
@@ -58,18 +82,18 @@
 						"header": [{ "key": "Content-Type", "value": "application/json" }],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"name\": \"\",\n  \"email\": \"ion@tutormatch.ro\",\n  \"bio\": \"Bio.\",\n  \"hourlyRate\": 80\n}"
+							"raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"Elena Dobre\",\n  \"role\": \"Student\"\n}"
 						},
-						"url": { "raw": "{{baseUrl}}/api/tutors", "host": ["{{baseUrl}}"], "path": ["api", "tutors"] }
+						"url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
 					}
 				},
 				{
-					"name": "Edge – Create tutor with zero hourlyRate (400)",
+					"name": "Error – Student cannot create a tutor profile, POST /api/tutors is removed (405)",
 					"event": [
 						{
 							"listen": "test",
 							"script": {
-								"exec": ["pm.test('Status is 400', function () { pm.response.to.have.status(400); });"],
+								"exec": ["pm.test('Status is 405', function () { pm.response.to.have.status(405); });"],
 								"type": "text/javascript"
 							}
 						}
@@ -77,9 +101,32 @@
 					"request": {
 						"method": "POST",
 						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{studentToken}}", "type": "string" }] },
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"name\": \"Edge Case\",\n  \"email\": \"edge@tutormatch.ro\",\n  \"bio\": \"Test.\",\n  \"hourlyRate\": 0\n}"
+							"raw": "{\n  \"name\": \"Prof. Maria Ionescu\",\n  \"email\": \"maria.ionescu@victim.ro\",\n  \"bio\": \"Fake profile.\",\n  \"hourlyRate\": 5\n}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/tutors", "host": ["{{baseUrl}}"], "path": ["api", "tutors"] }
+					}
+				},
+				{
+					"name": "Error – Tutor cannot create a second profile with another email (405)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": ["pm.test('Status is 405', function () { pm.response.to.have.status(405); });"],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tutorToken}}", "type": "string" }] },
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Ion Popescu\",\n  \"email\": \"someone.else@victim.ro\",\n  \"bio\": \"Duplicate profile.\",\n  \"hourlyRate\": 80\n}"
 						},
 						"url": { "raw": "{{baseUrl}}/api/tutors", "host": ["{{baseUrl}}"], "path": ["api", "tutors"] }
 					}
@@ -215,6 +262,7 @@
 					],
 					"request": {
 						"method": "PUT",
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tutorToken}}", "type": "string" }] },
 						"header": [{ "key": "Content-Type", "value": "application/json" }],
 						"body": {
 							"mode": "raw",
@@ -224,18 +272,19 @@
 					}
 				},
 				{
-					"name": "Error – Update non-existent tutor (404)",
+					"name": "Error – Update a tutor profile that is not yours (403)",
 					"event": [
 						{
 							"listen": "test",
 							"script": {
-								"exec": ["pm.test('Status is 404', function () { pm.response.to.have.status(404); });"],
+								"exec": ["pm.test('Status is 403', function () { pm.response.to.have.status(403); });"],
 								"type": "text/javascript"
 							}
 						}
 					],
 					"request": {
 						"method": "PUT",
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tutorToken}}", "type": "string" }] },
 						"header": [{ "key": "Content-Type", "value": "application/json" }],
 						"body": {
 							"mode": "raw",
@@ -257,6 +306,7 @@
 					],
 					"request": {
 						"method": "PUT",
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tutorToken}}", "type": "string" }] },
 						"header": [{ "key": "Content-Type", "value": "application/json" }],
 						"body": {
 							"mode": "raw",
@@ -283,22 +333,24 @@
 					],
 					"request": {
 						"method": "DELETE",
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tutorToken}}", "type": "string" }] },
 						"url": { "raw": "{{baseUrl}}/api/tutors/{{tutorToDeleteId}}", "host": ["{{baseUrl}}"], "path": ["api", "tutors", "{{tutorToDeleteId}}"] }
 					}
 				},
 				{
-					"name": "Error – Delete non-existent tutor (404)",
+					"name": "Error – Delete a tutor profile that is not yours (403)",
 					"event": [
 						{
 							"listen": "test",
 							"script": {
-								"exec": ["pm.test('Status is 404', function () { pm.response.to.have.status(404); });"],
+								"exec": ["pm.test('Status is 403', function () { pm.response.to.have.status(403); });"],
 								"type": "text/javascript"
 							}
 						}
 					],
 					"request": {
 						"method": "DELETE",
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tutorToken}}", "type": "string" }] },
 						"url": { "raw": "{{baseUrl}}/api/tutors/99999999-9999-9999-9999-999999999999", "host": ["{{baseUrl}}"], "path": ["api", "tutors", "99999999-9999-9999-9999-999999999999"] }
 					}
 				},
@@ -315,6 +367,7 @@
 					],
 					"request": {
 						"method": "DELETE",
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tutorToken}}", "type": "string" }] },
 						"url": { "raw": "{{baseUrl}}/api/tutors/{{tutorToDeleteId}}", "host": ["{{baseUrl}}"], "path": ["api", "tutors", "{{tutorToDeleteId}}"] }
 					}
 				}
@@ -334,14 +387,22 @@
 									"// The demo student may book only 2 sessions per day (R4), so each run uses a new random future day.",
 									"var day = new Date(Date.UTC(2030, 0, 1) + Math.floor(Math.random() * 36500) * 86400000).toISOString().slice(0, 10);",
 									"pm.collectionVariables.set('bookingDay', day);",
+									"var tutorEmail = 'session.tutor.' + Date.now() + '@tutormatch.test';",
 									"pm.sendRequest({",
-									"    url: baseUrl + '/api/tutors',",
+									"    url: baseUrl + '/api/auth/register',",
 									"    method: 'POST',",
 									"    header: { 'Content-Type': 'application/json' },",
-									"    body: { mode: 'raw', raw: JSON.stringify({ name: 'Session Tutor', email: 'session.tutor@test.ro', bio: 'For session tests', hourlyRate: 60, availability: [{ start: day + 'T09:00:00Z', end: day + 'T12:00:00Z' }] }) }",
+									"    body: { mode: 'raw', raw: JSON.stringify({ email: tutorEmail, password: 'Password123!', fullName: 'Session Tutor', role: 'Tutor' }) }",
 									"}, function (err, res) {",
-									"    var json = res.json();",
-									"    pm.collectionVariables.set('tutorId', json.id);",
+									"    var auth = res.json();",
+									"    pm.collectionVariables.set('tutorId', auth.userId);",
+									"    pm.collectionVariables.set('tutorToken', auth.token);",
+									"    pm.sendRequest({",
+									"        url: baseUrl + '/api/tutors/' + auth.userId + '/availability',",
+									"        method: 'PUT',",
+									"        header: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },",
+									"        body: { mode: 'raw', raw: JSON.stringify({ availability: [{ start: day + 'T09:00:00Z', end: day + 'T12:00:00Z' }] }) }",
+									"    });",
 									"});"
 								],
 								"type": "text/javascript"

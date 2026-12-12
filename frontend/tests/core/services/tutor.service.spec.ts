@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TutorService } from '../../../src/app/core/services/tutor.service';
-import { CreateTutorRequest, CreateTutorResponse, TutorDetailsResponse, UpdateAvailabilityRequest, UpdateTutorRequest } from '../../../src/app/core/models/tutor.models';
+import { TutorDetailsResponse, UpdateAvailabilityRequest, UpdateTutorRequest } from '../../../src/app/core/models/tutor.models';
 
 describe('TutorService', () => {
   let service: TutorService;
@@ -23,33 +23,6 @@ describe('TutorService', () => {
 
   afterEach(() => {
     httpMock.verify();
-  });
-
-  it('should send POST request to create tutor', () => {
-    const mockRequest: CreateTutorRequest = {
-      name: 'Emi Tirnovan',
-      email: 'emi@test.ro',
-      bio: 'Algorithms tutor with 3 years of experience.',
-      hourlyRate: 90
-    };
-
-    const mockResponse: CreateTutorResponse = {
-      id: 'tutor-123',
-      name: 'Emi Tirnovan',
-      email: 'emi@test.ro',
-      bio: 'Algorithms tutor with 3 years of experience.',
-      hourlyRate: 90
-    };
-
-    service.createTutor(mockRequest).subscribe((res) => {
-      expect(res).toEqual(mockResponse);
-      expect(res.id).toBe('tutor-123');
-    });
-
-    const req = httpMock.expectOne('/api/tutors');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(mockRequest);
-    req.flush(mockResponse);
   });
 
   it('should send GET request to fetch tutor details by id', () => {

@@ -2,8 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  CreateTutorRequest,
-  CreateTutorResponse,
   UpdateTutorRequest,
   UpdateAvailabilityRequest,
   TutorDetailsResponse
@@ -16,10 +14,6 @@ import { RateSessionRequest, TutorSearchFilters, TutorSearchResponse } from '../
 export class TutorService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = '/api/tutors';
-
-  createTutor(request: CreateTutorRequest): Observable<CreateTutorResponse> {
-    return this.http.post<CreateTutorResponse>(this.baseUrl, request);
-  }
 
   getTutorById(id: string): Observable<TutorDetailsResponse> {
     return this.http.get<TutorDetailsResponse>(`${this.baseUrl}/${id}`);

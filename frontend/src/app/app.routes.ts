@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { TutorRegisterComponent } from './features/tutors/components/tutor-register/tutor-register.component';
 import { TutorProfileComponent } from './features/tutors/components/tutor-profile/tutor-profile.component';
 import { AvailabilityEditorComponent } from './features/tutors/components/availability-editor/availability-editor.component';
 import { SearchTutorsComponent } from './features/tutors/components/search-tutors/search-tutors.component';
@@ -26,7 +25,6 @@ export const routes: Routes = [
     component: AvailabilityEditorComponent,
     canActivate: [authGuard, roleGuard(['tutor'])],
   },
-  { path: 'tutors/register', component: TutorRegisterComponent, canActivate: [authGuard] },
   { path: 'tutors/:id', component: TutorProfileComponent },
   {
     path: 'tutors/:id/availability',
