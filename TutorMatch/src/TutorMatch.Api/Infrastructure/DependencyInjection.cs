@@ -103,7 +103,21 @@ public static class DependencyInjection
 
         services.Configure<GoogleMeetOptions>(section);
         services.AddHttpClient(GoogleMeetService.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
-        services.AddScoped<IMeetingService, GoogleMeetService>();
+        services.AddScoped<GoogleMeetService>();
+        services.AddSingleton<JitsiMeetingService>();
+
+        if (options.FallbackToJitsiOnFailure)
+        {
+            services.AddScoped<IMeetingService>(sp => new ResilientMeetingService(
+                sp.GetRequiredService<GoogleMeetService>(),
+                sp.GetRequiredService<JitsiMeetingService>(),
+                sp.GetService<Microsoft.Extensions.Logging.ILogger<ResilientMeetingService>>()));
+        }
+        else
+        {
+            services.AddScoped<IMeetingService>(sp => sp.GetRequiredService<GoogleMeetService>());
+        }
+
         return services;
     }
 

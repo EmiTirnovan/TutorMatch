@@ -26,7 +26,7 @@ interface GoogleIdentityServices {
         client_id: string;
         callback: (response: GoogleCredentialResponse) => void;
       }): void;
-      renderButton(container: HTMLElement, options: Record<string, string>): void;
+      renderButton(container: HTMLElement, options: Record<string, string | number>): void;
     };
   };
 }
@@ -142,6 +142,9 @@ export class AuthService {
     });
   }
 
+  private initializedGoogleClientId: string | null = null;
+  private activeGoogleCallback: ((credential: string) => void) | null = null;
+
   private doRenderGoogleButton(
     container: HTMLElement,
     clientId: string,
@@ -152,19 +155,28 @@ export class AuthService {
     }
 
     try {
-      google.accounts.id.initialize({
-        client_id: clientId,
-        callback: (res) => {
-          if (res?.credential) {
-            onSuccess(res.credential);
+      this.activeGoogleCallback = onSuccess;
+
+      if (this.initializedGoogleClientId !== clientId) {
+        google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (res) => {
+            if (res?.credential && this.activeGoogleCallback) {
+              this.activeGoogleCallback(res.credential);
+            }
           }
-        }
-      });
+        });
+        this.initializedGoogleClientId = clientId;
+      }
+
+      // Google Identity Services expects a pixel width (200-400), not a CSS percentage string.
+      const measuredWidth = container.clientWidth || container.parentElement?.clientWidth || 320;
+      const buttonWidth = Math.min(Math.max(Math.round(measuredWidth), 200), 400);
 
       google.accounts.id.renderButton(container, {
         theme: 'outline',
         size: 'large',
-        width: '100%',
+        width: buttonWidth,
         text: 'signin_with',
         shape: 'rectangular'
       });
