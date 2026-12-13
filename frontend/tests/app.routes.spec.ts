@@ -93,7 +93,9 @@ describe('app routes', () => {
     const component = await harness.navigateByUrl('/', LandingComponent);
 
     expect(component).toBeInstanceOf(LandingComponent);
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Find a tutor');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Learn from peers who aced the course.',
+    );
   });
 
   it('Given_AuthenticatedUser_When_NavigatingToRoot_Then_RedirectsToTutorSearch', async () => {

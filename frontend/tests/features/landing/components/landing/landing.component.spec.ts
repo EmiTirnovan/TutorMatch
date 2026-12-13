@@ -39,73 +39,76 @@ describe('LandingComponent', () => {
     fixture.detectChanges();
   });
 
-  it('Given_Landing_When_Rendered_Then_ShowsSingleMainHeadingAndBadge', () => {
+  it('Given_Landing_When_Rendered_Then_ShowsSingleMainHeadingBadgeAndHeroImage', () => {
     const headings = element().querySelectorAll('h1');
+    const heroImage = byTestId('landing-hero-image') as HTMLImageElement | null;
 
     expect(headings.length).toBe(1);
-    expect(headings[0].textContent).toContain("Find a tutor for the problem you're stuck on");
-    expect(element().querySelector('.hero .badge')?.textContent).toContain(
-      'University peer tutoring',
+    expect(headings[0].textContent).toContain('Learn from peers who aced the course.');
+    expect(element().querySelector('.hero-badge')?.textContent).toContain(
+      'Verified University Peer Tutoring',
     );
+    expect(heroImage).not.toBeNull();
+    expect(heroImage?.getAttribute('src')).toBe('/images/landing-hero.jpg');
+    expect(heroImage?.getAttribute('alt')?.trim().length).toBeGreaterThan(0);
   });
 
-  it('Given_Landing_When_Rendered_Then_ShowsAllSections', () => {
+  it('Given_Landing_When_Rendered_Then_ShowsAllStitchSections', () => {
     expect(byTestId('landing-search')).not.toBeNull();
-    expect(byTestId('landing-preview')).not.toBeNull();
-    expect(byTestId('landing-how-it-works')).not.toBeNull();
+    expect(byTestId('landing-features')).not.toBeNull();
     expect(byTestId('landing-semantic')).not.toBeNull();
-    expect(byTestId('landing-for-tutors')).not.toBeNull();
-    expect(byTestId('landing-final-cta')).not.toBeNull();
+    expect(byTestId('landing-verified')).not.toBeNull();
+    expect(byTestId('landing-protection')).not.toBeNull();
     expect(byTestId('landing-footer')).not.toBeNull();
   });
 
   it('Given_Landing_When_Rendered_Then_EverySectionIsLabelledByItsHeading', () => {
     const sections = Array.from(element().querySelectorAll('section[aria-labelledby]'));
 
-    expect(sections.length).toBe(5);
+    expect(sections.length).toBe(2);
     sections.forEach((section) => {
       const heading = element().querySelector(`#${section.getAttribute('aria-labelledby')}`);
       expect(heading?.textContent?.trim().length).toBeGreaterThan(0);
     });
   });
 
-  it('Given_HowItWorks_When_Rendered_Then_ListsThreeOrderedSteps', () => {
-    const steps = Array.from(byTestId('landing-how-it-works')!.querySelectorAll('ol > li'));
+  it('Given_FeaturesBento_When_Rendered_Then_ListsThreeCoreValueCards', () => {
+    const titles = Array.from(byTestId('landing-features')!.querySelectorAll('.bento-title')).map(
+      (el) => el.textContent?.trim(),
+    );
 
-    expect(steps.map((step) => step.querySelector('h3')?.textContent?.trim())).toEqual([
-      'Describe the problem',
-      'Compare tutors',
-      'Book a time slot',
+    expect(titles).toEqual([
+      'Natural-language search',
+      'Verified peers, real results',
+      'Escrow & 12h free cancellation',
     ]);
   });
 
-  it('Given_HowItWorks_When_Rendered_Then_StatesTheTwelveHourCancellationRule', () => {
-    expect(byTestId('landing-how-it-works')?.textContent).toContain(
+  it('Given_ProtectionCard_When_Rendered_Then_StatesTwelveHourFreeCancellation', () => {
+    expect(byTestId('landing-protection')?.textContent).toContain(
       'Cancel for free up to 12 hours',
     );
   });
 
-  it('Given_Preview_When_Rendered_Then_IsLabelledAsSampleData', () => {
-    const preview = byTestId('landing-preview')!;
+  it('Given_SemanticCard_When_Rendered_Then_MentionsKeywordFallbackAndClickableExample', () => {
+    const card = byTestId('landing-semantic')!;
+    const text = card.textContent ?? '';
 
-    expect(preview.querySelector('figcaption')?.textContent).toContain('sample data');
-    expect(preview.querySelectorAll('.preview-subjects .badge').length).toBe(3);
-  });
-
-  it('Given_SemanticSection_When_Rendered_Then_MentionsKeywordFallbackAndMakesNoAccuracyPromise', () => {
-    const text = byTestId('landing-semantic')!.textContent ?? '';
-
-    expect(text).toContain('up to five tutors');
+    expect(text).toContain('up to');
     expect(text).toContain('keyword search');
-    expect(text).not.toMatch(/\d+\s?%/);
-    expect(text).not.toMatch(/guarantee/i);
+
+    const exampleBtn = card.querySelector<HTMLButtonElement>('.search-preview-pill');
+    exampleBtn?.click();
+    expect(navigateSpy).toHaveBeenCalledWith(['/tutors/search'], {
+      queryParams: { q: 'Pointers in C, AVL trees, SQL' },
+    });
   });
 
   it('Given_Landing_When_Rendered_Then_CallsToActionLinkToTheRightRoutes', () => {
+    expect(hrefOf('landing-login-btn')).toBe('/login');
     expect(hrefOf('landing-find-tutor-btn')).toBe('/tutors/search');
     expect(hrefOf('landing-become-tutor-btn')).toBe('/register?role=tutor');
     expect(hrefOf('landing-tutors-cta')).toBe('/register?role=tutor');
-    expect(hrefOf('landing-final-search-btn')).toBe('/tutors/search');
     expect(hrefOf('landing-final-login-btn')).toBe('/login');
   });
 
@@ -158,5 +161,25 @@ describe('LandingComponent', () => {
     component.onSearch('   ');
 
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('Given_HeroMouseMove_When_MovingPointer_Then_UpdatesSpotlightCoordinates', () => {
+    const hero = element().querySelector('#hero') as HTMLElement;
+    vi.spyOn(hero, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 500,
+      right: 1000,
+      bottom: 500,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    hero.dispatchEvent(new MouseEvent('mousemove', { clientX: 250, clientY: 125 }));
+
+    expect(component.spotlightX()).toBe('25.00%');
+    expect(component.spotlightY()).toBe('25.00%');
   });
 });

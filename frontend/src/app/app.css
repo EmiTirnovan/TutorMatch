@@ -4,6 +4,59 @@
   position: sticky;
   top: 0;
   z-index: 50;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.app-header.header-dark {
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.app-header.header-dark .logo,
+.app-header.header-dark .user-name {
+  color: #ffffff;
+}
+
+.app-header.header-dark .logo-svg {
+  color: #818cf8;
+}
+
+.app-header.header-dark .header-badge {
+  background: rgba(255, 255, 255, 0.08);
+  color: #c3c0ff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.app-header.header-dark .nav-item,
+.app-header.header-dark .role-indicator {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.app-header.header-dark .nav-item:hover,
+.app-header.header-dark .nav-item.active {
+  color: #ffffff;
+}
+
+.app-header.header-dark .btn-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.app-header.header-dark .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.app-header.header-dark .btn-primary {
+  background: #4b41e1;
+  color: #ffffff;
+}
+
+.app-header.header-dark .btn-primary:hover {
+  background: #4338ca;
 }
 
 .header-container {
