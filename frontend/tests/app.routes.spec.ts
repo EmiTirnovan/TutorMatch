@@ -94,7 +94,7 @@ describe('app routes', () => {
 
     expect(component).toBeInstanceOf(LandingComponent);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
-      'Learn from peers who aced the course.',
+      'Learn from students who already passed the course.',
     );
   });
 
