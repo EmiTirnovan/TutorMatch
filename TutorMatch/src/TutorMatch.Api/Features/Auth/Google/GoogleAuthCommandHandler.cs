@@ -9,6 +9,9 @@ namespace TutorMatch.Api.Features.Auth.Google;
 
 public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Result<AuthResponse>>
 {
+    private const string DefaultTutorBio = "Tutor on TutorMatch";
+    private const decimal DefaultTutorHourlyRate = 50m;
+
     private readonly IUserRepository _userRepository;
     private readonly IStudentRepository _studentRepository;
     private readonly ITutorRepository? _tutorRepository;
@@ -33,109 +36,171 @@ public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Resul
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (string.IsNullOrWhiteSpace(command.Token))
+        var googleUserResult = await ValidateGoogleTokenAsync(command.Token, cancellationToken);
+        if (googleUserResult.IsFailure)
         {
-            return Result<AuthResponse>.Failure(
+            return Result<AuthResponse>.Failure(googleUserResult.Error!);
+        }
+
+        var googleUser = googleUserResult.Value!;
+        var normalizedEmail = googleUser.Email.Trim().ToLowerInvariant();
+        var userResult = ResolveOrCreateUser(googleUser, normalizedEmail, command.Role);
+        if (userResult.IsFailure)
+        {
+            return Result<AuthResponse>.Failure(userResult.Error!);
+        }
+
+        var (user, isNewUser) = userResult.Value;
+        EnsureDomainProfile(user, isNewUser);
+
+        return Result<AuthResponse>.Success(CreateAuthResponse(user));
+    }
+
+    private async Task<Result<GoogleUserInfo>> ValidateGoogleTokenAsync(string? token, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return Result<GoogleUserInfo>.Failure(
                 Error.Validation("Auth.InvalidGoogleToken", "Google ID token cannot be empty."));
         }
 
         GoogleUserInfo googleUser;
         try
         {
-            googleUser = await _googleAuthService.ValidateTokenAsync(command.Token, cancellationToken);
+            googleUser = await _googleAuthService.ValidateTokenAsync(token, cancellationToken);
         }
         catch (Exception)
         {
-            return Result<AuthResponse>.Failure(
+            return Result<GoogleUserInfo>.Failure(
                 Error.Validation("Auth.GoogleTokenInvalid", "Google token validation failed."));
         }
 
         if (!googleUser.EmailVerified)
         {
-            return Result<AuthResponse>.Failure(
+            return Result<GoogleUserInfo>.Failure(
                 Error.Validation("Auth.UnverifiedEmail", "Google account email must be verified."));
         }
 
         if (string.IsNullOrWhiteSpace(googleUser.Email) || !googleUser.Email.Contains('@'))
         {
-            return Result<AuthResponse>.Failure(
+            return Result<GoogleUserInfo>.Failure(
                 Error.Validation("Auth.InvalidGoogleToken", "Google token does not contain a valid email address."));
         }
 
-        var normalizedEmail = googleUser.Email.Trim().ToLowerInvariant();
+        return Result<GoogleUserInfo>.Success(googleUser);
+    }
 
-        // 1. Try to find user by GoogleId
+    private Result<(User User, bool IsNewUser)> ResolveOrCreateUser(
+        GoogleUserInfo googleUser,
+        string normalizedEmail,
+        string? requestedRole)
+    {
+        var existingUser = FindOrLinkExistingUser(googleUser, normalizedEmail);
+        if (existingUser is not null)
+        {
+            return Result<(User, bool)>.Success((existingUser, false));
+        }
+
+        return CreateNewUser(googleUser, normalizedEmail, requestedRole);
+    }
+
+    private User? FindOrLinkExistingUser(GoogleUserInfo googleUser, string normalizedEmail)
+    {
         var user = _userRepository.GetByGoogleId(googleUser.GoogleId);
+        if (user is not null)
+        {
+            return user;
+        }
 
-        // 2. If not found by GoogleId, try to find by Email
+        user = _userRepository.GetByEmail(normalizedEmail);
         if (user is null)
         {
-            user = _userRepository.GetByEmail(normalizedEmail);
-            if (user is not null)
-            {
-                // Link GoogleId to existing account
-                user.SetGoogleId(googleUser.GoogleId);
-                _userRepository.Update(user);
-            }
+            return null;
         }
 
-        // 3. If still not found, create new User
-        if (user is null)
+        user.SetGoogleId(googleUser.GoogleId);
+        _userRepository.Update(user);
+        return user;
+    }
+
+    private Result<(User User, bool IsNewUser)> CreateNewUser(
+        GoogleUserInfo googleUser,
+        string normalizedEmail,
+        string? requestedRole)
+    {
+        var roleResult = ResolveRole(requestedRole);
+        if (roleResult.IsFailure)
         {
-            var rawRole = string.IsNullOrWhiteSpace(command.Role) ? "Student" : command.Role.Trim();
-            string role;
-            if (rawRole.Equals("Student", StringComparison.OrdinalIgnoreCase))
-            {
-                role = "Student";
-            }
-            else if (rawRole.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
-            {
-                role = "Tutor";
-            }
-            else
-            {
-                return Result<AuthResponse>.Failure(
-                    Error.Validation("Auth.InvalidRole", "Role must be either 'Student' or 'Tutor'."));
-            }
-
-            var fullName = string.IsNullOrWhiteSpace(googleUser.Name) ? normalizedEmail.Split('@')[0] : googleUser.Name.Trim();
-
-            user = new User(
-                Guid.NewGuid(),
-                normalizedEmail,
-                passwordHash: null,
-                fullName: fullName,
-                role: role,
-                googleId: googleUser.GoogleId);
-
-            _userRepository.Add(user);
-
-            if (role.Equals("Student", StringComparison.OrdinalIgnoreCase))
-            {
-                if (_studentRepository.GetById(user.Id) is null)
-                {
-                    _studentRepository.Add(new Student(user.Id, user.FullName, user.Email));
-                }
-            }
-            else if (role.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
-            {
-                if (_tutorRepository is not null && _tutorRepository.GetById(user.Id) is null)
-                {
-                    _tutorRepository.Add(new Tutor(user.FullName, user.Email, "Tutor on TutorMatch", 50m, user.Id));
-                }
-            }
+            return Result<(User, bool)>.Failure(roleResult.Error!);
         }
-        else if (user.Role.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
+
+        var fullName = string.IsNullOrWhiteSpace(googleUser.Name)
+            ? normalizedEmail.Split('@')[0]
+            : googleUser.Name.Trim();
+
+        var user = new User(
+            Guid.NewGuid(),
+            normalizedEmail,
+            passwordHash: null,
+            fullName: fullName,
+            role: roleResult.Value!,
+            googleId: googleUser.GoogleId);
+
+        _userRepository.Add(user);
+        return Result<(User, bool)>.Success((user, true));
+    }
+
+    private static Result<string> ResolveRole(string? requestedRole)
+    {
+        var rawRole = string.IsNullOrWhiteSpace(requestedRole) ? "Student" : requestedRole.Trim();
+
+        if (rawRole.Equals("Student", StringComparison.OrdinalIgnoreCase))
         {
-            if (_tutorRepository is not null && _tutorRepository.GetById(user.Id) is null)
-            {
-                _tutorRepository.Add(new Tutor(user.FullName, user.Email, "Tutor on TutorMatch", 50m, user.Id));
-            }
+            return Result<string>.Success("Student");
         }
 
+        if (rawRole.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<string>.Success("Tutor");
+        }
+
+        return Result<string>.Failure(
+            Error.Validation("Auth.InvalidRole", "Role must be either 'Student' or 'Tutor'."));
+    }
+
+    private void EnsureDomainProfile(User user, bool isNewUser)
+    {
+        if (user.Role.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
+        {
+            EnsureTutorProfile(user);
+            return;
+        }
+
+        if (isNewUser && user.Role.Equals("Student", StringComparison.OrdinalIgnoreCase))
+        {
+            EnsureStudentProfile(user);
+        }
+    }
+
+    private void EnsureStudentProfile(User user)
+    {
+        if (_studentRepository.GetById(user.Id) is null)
+        {
+            _studentRepository.Add(new Student(user.Id, user.FullName, user.Email));
+        }
+    }
+
+    private void EnsureTutorProfile(User user)
+    {
+        if (_tutorRepository is not null && _tutorRepository.GetById(user.Id) is null)
+        {
+            _tutorRepository.Add(new Tutor(user.FullName, user.Email, DefaultTutorBio, DefaultTutorHourlyRate, user.Id));
+        }
+    }
+
+    private AuthResponse CreateAuthResponse(User user)
+    {
         var token = _jwtTokenGenerator.GenerateToken(user);
-        var response = new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role);
-
-        return Result<AuthResponse>.Success(response);
+        return new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role);
     }
 }
