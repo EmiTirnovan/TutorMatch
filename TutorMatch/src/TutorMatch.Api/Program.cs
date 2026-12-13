@@ -3,7 +3,6 @@ using System.IO.Pipelines;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -23,6 +22,7 @@ using TutorMatch.Api.Features.Students;
 using TutorMatch.Api.Features.Subjects;
 using TutorMatch.Api.Features.Tutors;
 using TutorMatch.Api.Infrastructure;
+using TutorMatch.Api.Infrastructure.Cloud;
 using TutorMatch.Api.Infrastructure.Persistence;
 using TutorMatch.Api.Infrastructure.Security;
 
@@ -77,9 +77,7 @@ public class Program
             });
         });
 
-        var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
-            ?? builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-            ?? ["http://localhost:4200", "https://localhost:4200"];
+        var allowedOrigins = AzureRuntimeConfiguration.ResolveAllowedOrigins(builder.Configuration);
 
         builder.Services.AddCors(options =>
         {
@@ -143,18 +141,16 @@ public class Program
 
         var app = builder.Build();
 
-        app.UseForwardedHeaders(new ForwardedHeadersOptions
-        {
-            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-        });
+        app.UseForwardedHeaders(AzureRuntimeConfiguration.CreateForwardedHeadersOptions());
 
-        // Defense-in-depth HTTP security headers
+        // Defense-in-depth HTTP security headers (COOP allows Google Sign-In popups over HTTPS)
         app.Use(async (context, next) =>
         {
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             context.Response.Headers["X-Frame-Options"] = "DENY";
             context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             context.Response.Headers["Permissions-Policy"] = "geolocation=(self), microphone=(), camera=()";
+            context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
             await next();
         });
 
@@ -223,6 +219,25 @@ public class Program
             .AllowAnonymous()
             .ExcludeFromDescription();
 
+        app.MapGet("/health/ready", async (TutorMatchDbContext dbContext, CancellationToken cancellationToken) =>
+            {
+                var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
+                if (!canConnect)
+                {
+                    return Results.Problem(
+                        title: "Database unavailable",
+                        statusCode: StatusCodes.Status503ServiceUnavailable);
+                }
+
+                return Results.Ok(new
+                {
+                    status = "ready",
+                    provider = dbContext.Database.ProviderName
+                });
+            })
+            .AllowAnonymous()
+            .ExcludeFromDescription();
+
         app.MapAuthEndpoints();
         app.MapTutorEndpoints();
         app.MapSessionEndpoints();
@@ -233,22 +248,16 @@ public class Program
 
         if (hasSpaFrontend)
         {
+            app.Map("/api/{**slug}", () => Results.NotFound()).ExcludeFromDescription();
             app.MapFallbackToFile("index.html");
         }
 
-        // Initialize database schema on startup (SQLite uses EF migrations; Azure SQL uses EnsureCreated with retry)
+        // Initialize database schema on startup using EF Core migrations on both SQLite and Azure SQL
         using (var scope = app.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<TutorMatchDbContext>();
-            if (dbContext.Database.IsSqlite())
-            {
-                dbContext.Database.Migrate();
-            }
-            else
-            {
-                var strategy = dbContext.Database.CreateExecutionStrategy();
-                strategy.Execute(() => dbContext.Database.EnsureCreated());
-            }
+            var startupLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+            DatabaseInitializer.Initialize(dbContext, startupLogger);
 
             // Optional idempotent demo data seeding for fresh cloud deployments (disabled by default)
             if (app.Configuration.GetValue<bool>("DemoSeed:Enabled"))

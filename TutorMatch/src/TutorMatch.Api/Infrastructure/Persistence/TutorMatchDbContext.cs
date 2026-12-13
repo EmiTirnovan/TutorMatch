@@ -15,6 +15,11 @@ public class TutorMatchDbContext : DbContext
     {
     }
 
+    protected TutorMatchDbContext(DbContextOptions options)
+        : base(options)
+    {
+    }
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Tutor> Tutors => Set<Tutor>();
     public DbSet<Session> Sessions => Set<Session>();
