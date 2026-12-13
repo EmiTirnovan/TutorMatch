@@ -27,14 +27,22 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         var provider = configuration["Database:Provider"] ?? "Sqlite";
-        var connectionString = configuration.GetConnectionString("DefaultConnection") ?? "Data Source=tutormatch.db";
 
         if (string.Equals(provider, "SqlServer", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddDbContext<TutorMatchDbContext>(options =>
+            var sqlServerConnectionString = configuration.GetConnectionString("DefaultConnection");
+            if (string.IsNullOrWhiteSpace(sqlServerConnectionString))
             {
-                options.UseSqlServer(connectionString, sqlOptions =>
+                throw new InvalidOperationException(
+                    "ConnectionStrings:DefaultConnection must be configured when Database:Provider is set to SqlServer.");
+            }
+
+            services.AddDbContext<SqlServerTutorMatchDbContext>(options =>
+            {
+                options.UseSqlServer(sqlServerConnectionString, sqlOptions =>
                 {
+                    sqlOptions.MigrationsAssembly(typeof(SqlServerTutorMatchDbContext).Assembly.FullName);
+                    sqlOptions.CommandTimeout(60);
                     // Handles Azure SQL Serverless auto-pause wake-up and transient cloud errors
                     sqlOptions.EnableRetryOnFailure(
                         maxRetryCount: 5,
@@ -43,11 +51,15 @@ public static class DependencyInjection
                 });
             });
 
+            services.AddScoped<TutorMatchDbContext>(sp =>
+                sp.GetRequiredService<SqlServerTutorMatchDbContext>());
+
             RegisterCommonServices(services);
             return services;
         }
 
-        return services.AddSqliteRepositories(connectionString);
+        var sqliteConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "Data Source=tutormatch.db";
+        return services.AddSqliteRepositories(sqliteConnectionString);
     }
 
     // Production/local SQLite persistence registration

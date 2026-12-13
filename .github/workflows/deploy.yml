@@ -86,16 +86,16 @@ jobs:
           echo "- **URL:** https://$FQDN" >> $GITHUB_STEP_SUMMARY
           echo "- **Image:** \`$IMAGE_NAME\`" >> $GITHUB_STEP_SUMMARY
 
-          echo "Running post-deploy health check..."
-          for i in 1 2 3 4 5 6; do
-            if curl --fail --silent --show-error "https://$FQDN/health"; then
+          echo "Running post-deploy health check (allows Azure SQL Serverless wake-up and EF migrations)..."
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if curl --fail --silent --show-error "https://$FQDN/health/ready"; then
               echo ""
-              echo "Health check passed!"
+              echo "Readiness health check passed!"
               exit 0
             fi
-            echo "Waiting for revision warm-up (attempt $i/6)..."
+            echo "Waiting for revision warm-up (attempt $i/12)..."
             sleep 10
           done
 
-          echo "Health check failed after 60s."
+          echo "Health check failed after 120s."
           exit 1

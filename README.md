@@ -47,6 +47,8 @@ Raportul se generează în `frontend/coverage/`.
 
 **Coverage în CI:** workflow-ul `.github/workflows/ci.yml` rulează testele backend cu Coverlet la fiecare PR, generează raportul cu ReportGenerator, îl afișează în sumarul job-ului (`$GITHUB_STEP_SUMMARY`) și îl publică ca artefact (`backend-coverage-report`). Build-ul pică dacă acoperirea pe linii scade sub **80%** (valoarea curentă raportată de ReportGenerator este ~84%; pragul se schimbă din variabila `MIN_LINE_COVERAGE`). Job-ul frontend publică raportul Vitest ca artefact `frontend-coverage-report`, fără prag.
 
+**Migrări Azure SQL (producție):** migrațiile SQL Server sunt separate în `TutorMatch/src/TutorMatch.Api/Infrastructure/Persistence/SqlServerMigrations/` (`SqlServerTutorMatchDbContext`). Vezi ghidul complet pentru migrări, tranziție Azure SQL și configurare Azure Container Apps în [docs/azure-sql-migrations.md](docs/azure-sql-migrations.md).
+
 **Echipa:** Emi, Razvan, Cosmin, Valentin, Andrei  
 **Stadiu document:** împărțirea pe module (sprint-urile se stabilesc ulterior)
 
