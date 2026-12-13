@@ -215,6 +215,27 @@ public class ResultTests
     }
 
     [Fact]
+    public void Given_unauthorizedFactory_When_creatingError_Then_returnExpectedErrorProperties()
+    {
+        var error = Error.Unauthorized("auth.denied", "unauthorized");
+
+        error.Code.Should().Be("auth.denied");
+        error.Description.Should().Be("unauthorized");
+        error.Type.Should().Be(ErrorType.Unauthorized);
+    }
+
+    [Fact]
+    public void Given_unauthorizedFailure_When_convertingToHttpResult_Then_returns401()
+    {
+        var result = Result<string>.Failure(Error.Unauthorized("auth.denied", "unauthorized"));
+
+        var httpResult = result.ToHttpResult();
+
+        httpResult.Should().BeAssignableTo<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>()
+            .Which.StatusCode.Should().Be(401);
+    }
+
+    [Fact]
     public void Given_errorNone_When_accessingProperties_Then_valuesAreEmptyAndFailureType()
     {
         Error.None.Code.Should().BeEmpty();

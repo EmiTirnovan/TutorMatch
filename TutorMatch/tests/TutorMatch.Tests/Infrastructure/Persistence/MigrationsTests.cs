@@ -78,6 +78,7 @@ public class MigrationsTests
         var script = migrator.GenerateScript();
 
         script.Should().Contain("CREATE TABLE [Users]");
+        script.Should().Contain("CREATE TABLE [RefreshTokens]");
         script.Should().Contain("CREATE TABLE [Tutors]");
         script.Should().Contain("CREATE TABLE [Sessions]");
         script.Should().Contain("CREATE TABLE [Subjects]");

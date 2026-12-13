@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -76,7 +77,44 @@ public class LoginEndpointTests : IDisposable
         result.Should().NotBeNull();
         result!.Email.Should().Be("login.user@tutormatch.ro");
         result.Token.Should().NotBeNullOrWhiteSpace();
+        result.RefreshToken.Should().NotBeNullOrWhiteSpace();
         result.FullName.Should().Be("Login User");
+
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(result.Token);
+        var lifetime = jwt.ValidTo - jwt.ValidFrom;
+        lifetime.TotalMinutes.Should().BeInRange(60, 120);
+    }
+
+    [Fact]
+    public async Task Given_GoogleOnlyUserAndUnknownEmail_When_LoggingInWithPassword_Then_BothReturnIdenticalErrorBody()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TutorMatchDbContext>();
+            db.Users.Add(new User(
+                Guid.NewGuid(),
+                "google.endpoint.only@tutormatch.ro",
+                passwordHash: null,
+                "Google Only",
+                "Student",
+                googleId: "google-endpoint-sub"));
+            db.SaveChanges();
+        }
+
+        var googleUserResponse = await _client.PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest("google.endpoint.only@tutormatch.ro", "AnyPassword123!"));
+        var unknownUserResponse = await _client.PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest("definitely.unknown@tutormatch.ro", "AnyPassword123!"));
+
+        googleUserResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        unknownUserResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var googleBody = await googleUserResponse.Content.ReadAsStringAsync();
+        var unknownBody = await unknownUserResponse.Content.ReadAsStringAsync();
+        googleBody.Should().Be(unknownBody);
+        googleBody.Should().NotContain("Google");
     }
 
     [Fact]

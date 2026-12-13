@@ -14,19 +14,22 @@ public class RegisterCommandHandler : ICommandHandler<RegisterCommand, Result<Au
     private readonly ITutorRepository? _tutorRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IRefreshTokenService? _refreshTokenService;
 
     public RegisterCommandHandler(
         IUserRepository userRepository,
         IStudentRepository studentRepository,
         IPasswordHasher passwordHasher,
         IJwtTokenGenerator jwtTokenGenerator,
-        ITutorRepository? tutorRepository = null)
+        ITutorRepository? tutorRepository = null,
+        IRefreshTokenService? refreshTokenService = null)
     {
         _userRepository = userRepository;
         _studentRepository = studentRepository;
         _passwordHasher = passwordHasher;
         _jwtTokenGenerator = jwtTokenGenerator;
         _tutorRepository = tutorRepository;
+        _refreshTokenService = refreshTokenService;
     }
 
     public Task<Result<AuthResponse>> HandleAsync(RegisterCommand command, CancellationToken cancellationToken = default)
@@ -102,7 +105,8 @@ public class RegisterCommandHandler : ICommandHandler<RegisterCommand, Result<Au
         }
 
         var token = _jwtTokenGenerator.GenerateToken(user);
-        var response = new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role);
+        var refreshToken = _refreshTokenService?.IssueToken(user.Id).Token ?? string.Empty;
+        var response = new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role, refreshToken);
 
         return Task.FromResult(Result<AuthResponse>.Success(response));
     }

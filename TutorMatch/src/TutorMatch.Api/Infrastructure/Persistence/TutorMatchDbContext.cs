@@ -21,6 +21,7 @@ public class TutorMatchDbContext : DbContext
     }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Tutor> Tutors => Set<Tutor>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Student> Students => Set<Student>();

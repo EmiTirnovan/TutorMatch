@@ -95,4 +95,28 @@ public class JwtTokenGeneratorTests
         principal.FindFirst("nameid")?.Value.Should().Be(user.Id.ToString());
         principal.FindFirst("email")?.Value.Should().Be(user.Email);
     }
+
+    [Fact]
+    public void Given_DefaultJwtOptions_When_InspectingExpiration_Then_IsWithinShortLivedWindow()
+    {
+        var defaults = new JwtOptions();
+
+        defaults.ExpirationMinutes.Should().BeInRange(60, 120);
+        defaults.RefreshTokenExpirationDays.Should().BeGreaterThanOrEqualTo(1);
+    }
+
+    [Fact]
+    public void Given_FakeTimeProvider_When_GeneratingToken_Then_SetsExpirationFromTimeProvider()
+    {
+        var fixedNow = new DateTimeOffset(2026, 12, 13, 15, 30, 0, TimeSpan.Zero);
+        var timeProvider = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(fixedNow);
+        var generator = new JwtTokenGenerator(Options.Create(_options), timeProvider);
+        var user = new User(Guid.NewGuid(), "timed@domain.com", "hash", "Timed User", "Student");
+
+        var token = generator.GenerateToken(user);
+
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        jwt.ValidFrom.Should().Be(fixedNow.UtcDateTime);
+        jwt.ValidTo.Should().Be(fixedNow.UtcDateTime.AddMinutes(_options.ExpirationMinutes));
+    }
 }

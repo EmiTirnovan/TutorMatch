@@ -10,14 +10,14 @@ using TutorMatch.Api.Infrastructure.Persistence;
 
 namespace TutorMatch.Api.Infrastructure.Persistence.SqlServerMigrations;
 
-[DbContext(typeof(SqlServerTutorMatchDbContext))]
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+[DbContext(typeof(SqlServerTutorMatchDbContext))]
 partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
 {
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213143836_InitialSqlServerCreate";
+    public override string LastMigrationId => "20261213204025_AddSqlServerRefreshTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -232,6 +232,42 @@ partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TutorSubjects");
             });
 
+        modelBuilder.Entity("TutorMatch.Api.Domain.Users.RefreshToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ReplacedByTokenHash")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<DateTime?>("RevokedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("RefreshTokens");
+            });
+
         modelBuilder.Entity("TutorMatch.Api.Domain.Users.User", b =>
             {
                 b.Property<Guid>("Id")
@@ -391,6 +427,15 @@ partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Subject");
 
                 b.Navigation("Tutor");
+            });
+
+        modelBuilder.Entity("TutorMatch.Api.Domain.Users.RefreshToken", b =>
+            {
+                b.HasOne("TutorMatch.Api.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("TutorMatch.Api.Domain.Students.Student", b =>

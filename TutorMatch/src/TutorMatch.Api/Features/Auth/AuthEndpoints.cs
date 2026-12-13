@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using TutorMatch.Api.Features.Auth.Google;
 using TutorMatch.Api.Features.Auth.Login;
+using TutorMatch.Api.Features.Auth.Logout;
+using TutorMatch.Api.Features.Auth.Refresh;
 using TutorMatch.Api.Features.Auth.Register;
 using TutorMatch.Api.Infrastructure.Security;
 
@@ -20,6 +22,8 @@ public static class AuthEndpoints
         authGroup.MapRegister();
         authGroup.MapLogin();
         authGroup.MapGoogleAuth();
+        authGroup.MapRefreshToken();
+        authGroup.MapLogout();
 
         authGroup.MapGet("/config", (IOptions<GoogleAuthOptions> googleOptions) =>
         {
