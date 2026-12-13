@@ -17,6 +17,7 @@ using TutorMatch.Api.Features.Chat;
 using TutorMatch.Api.Features.Discovery;
 using TutorMatch.Api.Features.SemanticSearch;
 using TutorMatch.Api.Features.SemanticSearch.Notifications;
+using TutorMatch.Api.Features.SemanticSearch.Services;
 using TutorMatch.Api.Features.Sessions;
 using TutorMatch.Api.Features.Students;
 using TutorMatch.Api.Features.Subjects;
@@ -238,6 +239,14 @@ public class Program
             .AllowAnonymous()
             .ExcludeFromDescription();
 
+        app.MapGet("/health/ai", async (OllamaHealthService aiHealth, CancellationToken cancellationToken) =>
+            {
+                var status = await aiHealth.CheckAsync(cancellationToken);
+                return Results.Ok(status);
+            })
+            .AllowAnonymous()
+            .ExcludeFromDescription();
+
         app.MapAuthEndpoints();
         app.MapTutorEndpoints();
         app.MapSessionEndpoints();
@@ -273,25 +282,10 @@ public class Program
 
         // Register in-process subscriber for AI embedding generation
         // Unsubscribe on shutdown so stopped hosts (e.g. test servers) stop receiving notifications.
+        // Missing embeddings on startup are backfilled sequentially with retries by EmbeddingBackfillBackgroundService.
         var embeddingSubscription = TutorSavedNotificationHandler.RegisterSubscriber(
             app.Services.GetRequiredService<IServiceScopeFactory>());
         app.Lifetime.ApplicationStopping.Register(embeddingSubscription.Dispose);
-
-        // Tutors saved while Ollama was off never got an embedding, so semantic search and the chat cannot find them.
-        // Only the launch profiles turn this on: test hosts share one in-memory database and must not get background writes.
-        if (app.Configuration.GetValue<bool>("Ollama:BackfillMissingEmbeddingsOnStartup"))
-        {
-            using var scope = app.Services.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<TutorMatchDbContext>();
-            var tutorsWithoutEmbedding = dbContext.Tutors
-                .Where(t => !dbContext.TutorEmbeddings.Any(e => e.TutorId == t.Id))
-                .Select(t => t.Id)
-                .ToList();
-            foreach (var tutorId in tutorsWithoutEmbedding)
-            {
-                TutorSavedNotification.Publish(new TutorSavedNotification(tutorId, string.Empty, []));
-            }
-        }
 
         app.Run();
 

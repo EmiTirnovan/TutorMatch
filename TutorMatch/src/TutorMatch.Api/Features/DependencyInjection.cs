@@ -76,8 +76,10 @@ public static class DependencyInjection
         services.AddSingleton(TutorEmbeddingWriteLock.Shared);
         services.AddHttpClient(OllamaClient.HttpClientName);
         services.AddScoped<IOllamaClient, OllamaClient>();
+        services.AddScoped<OllamaHealthService>();
         services.AddScoped<ISearchTutorsFallback, DefaultSearchTutorsFallback>();
         services.AddScoped<TutorSavedNotificationHandler>();
+        services.AddHostedService<EmbeddingBackfillBackgroundService>();
         services.AddScoped<IQueryHandler<SemanticSearchQuery, Result<SemanticSearchResponse>>, SemanticSearchQueryHandler>();
 
         // Tutor chat: OpenAI-compatible client so Ollama and Azure OpenAI differ only in configuration.
