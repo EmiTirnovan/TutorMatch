@@ -1,6 +1,11 @@
-# TutorMatch AI Runtime Container (Ollama + automatic model preload for bge-m3 & qwen3:4b-instruct)
-# Deployed as an internal-only Azure Container App backed by an Azure Files mount at /root/.ollama.
+# TutorMatch AI Runtime Container (Ollama + automatic model preload + optional Bearer-token nginx guard)
+# Supports both private Standard ACA Environments (direct internal ingress) and Express ACA Environments
+# (HTTPS with mandatory Authorization: Bearer <OLLAMA_API_KEY> protection).
 FROM ollama/ollama:latest
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx-light \
+    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default
 
 ENV OLLAMA_HOST=0.0.0.0:11434 \
     OLLAMA_MODELS=/root/.ollama/models \

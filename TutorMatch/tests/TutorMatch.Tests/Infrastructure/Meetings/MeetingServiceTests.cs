@@ -159,4 +159,37 @@ public class MeetingServiceTests
         first.Should().MatchRegex($"^https://meet\\.jit\\.si/TutorMatch-{SessionId:N}-[0-9a-f]{{12}}$");
         second.Should().NotBe(first);
     }
+
+    [Fact]
+    public async Task Given_primaryGoogleMeetSucceeds_When_resilientServiceGeneratesLink_Then_returnsGoogleMeetLink()
+    {
+        var (googleService, _) = CreateGoogleService(request => GoogleResponds(request, OpenSpaceJson));
+        var resilient = new ResilientMeetingService(googleService, new JitsiMeetingService());
+
+        var link = await resilient.GenerateMeetingLinkAsync(SessionId, "TutorMatch: Networks", Start, End);
+
+        link.Should().Be(MeetLink);
+    }
+
+    [Fact]
+    public async Task Given_primaryGoogleMeetFailsWithInvalidGrant_When_resilientServiceGeneratesLink_Then_fallsBackToJitsiLink()
+    {
+        var (googleService, _) = CreateGoogleService(_ => Json("""{"error":"invalid_grant"}""", HttpStatusCode.BadRequest));
+        var resilient = new ResilientMeetingService(googleService, new JitsiMeetingService());
+
+        var link = await resilient.GenerateMeetingLinkAsync(SessionId, "TutorMatch: Networks", Start, End);
+
+        link.Should().MatchRegex($"^https://meet\\.jit\\.si/TutorMatch-{SessionId:N}-[0-9a-f]{{12}}$");
+    }
+
+    [Fact]
+    public async Task Given_primaryGoogleMeetReturnsMissingUri_When_resilientServiceGeneratesLink_Then_fallsBackToJitsiLink()
+    {
+        var (googleService, _) = CreateGoogleService(request => GoogleResponds(request, """{"name":"spaces/abc"}"""));
+        var resilient = new ResilientMeetingService(googleService, new JitsiMeetingService());
+
+        var link = await resilient.GenerateMeetingLinkAsync(SessionId, "TutorMatch: Networks", Start, End);
+
+        link.Should().MatchRegex($"^https://meet\\.jit\\.si/TutorMatch-{SessionId:N}-[0-9a-f]{{12}}$");
+    }
 }

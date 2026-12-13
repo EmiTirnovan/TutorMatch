@@ -7,6 +7,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using TutorMatch.Api.Domain.Tutors;
@@ -277,5 +278,82 @@ public class OllamaCloudReadinessTests
         json.TryGetProperty("embeddingModel", out _).Should().BeTrue();
         json.TryGetProperty("chatModel", out _).Should().BeTrue();
         json.TryGetProperty("embeddings", out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Given_splitEmbedAndChatContainersWithBearerKey_When_checkingAiHealth_Then_probesBothHostsWithAuthHeader()
+    {
+        var (connection, db) = CreateSqliteDb();
+        using (connection)
+        using (db)
+        {
+            var seenRequests = new List<(string Url, string? Auth)>();
+            var handler = new StubHttpHandler(req =>
+            {
+                seenRequests.Add((req.RequestUri!.ToString(), req.Headers.Authorization?.ToString()));
+                var json = req.RequestUri.Host.Contains("embed", StringComparison.OrdinalIgnoreCase)
+                    ? """{"models":[{"name":"bge-m3:latest"}]}"""
+                    : """{"models":[{"name":"qwen3:4b-instruct"}]}""";
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                };
+            });
+
+            var service = new OllamaHealthService(
+                new StubHttpClientFactory(new HttpClient(handler)),
+                db,
+                Options.Create(new OllamaOptions
+                {
+                    BaseUrl = "https://tutormatch-ollama-embed.example.io",
+                    Model = "bge-m3",
+                    ApiKey = "secret-ai-token"
+                }),
+                Options.Create(new TutorChatOptions
+                {
+                    BaseUrl = "https://tutormatch-ollama.example.io/v1",
+                    Model = "qwen3:4b-instruct",
+                    ApiKey = "secret-ai-token"
+                }));
+
+            var status = await service.CheckAsync();
+
+            status.Status.Should().Be("ready");
+            status.OllamaReachable.Should().BeTrue();
+            status.EmbeddingModel.Ready.Should().BeTrue();
+            status.ChatModel.Ready.Should().BeTrue();
+            seenRequests.Should().HaveCount(2);
+            seenRequests.Should().Contain(("https://tutormatch-ollama-embed.example.io/api/tags", "Bearer secret-ai-token"));
+            seenRequests.Should().Contain(("https://tutormatch-ollama.example.io/api/tags", "Bearer secret-ai-token"));
+        }
+    }
+
+    [Fact]
+    public async Task Given_ollamaApiKeyConfigured_When_generatingEmbedding_Then_sendsBearerAuthorizationHeader()
+    {
+        string? capturedAuth = null;
+        var handler = new StubHttpHandler(req =>
+        {
+            capturedAuth = req.Headers.Authorization?.ToString();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"embeddings":[[0.25,0.75]]}""", Encoding.UTF8, "application/json")
+            };
+        });
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Ollama:BaseUrl"] = "https://tutormatch-ollama-embed.example.io",
+                ["Ollama:Model"] = "bge-m3",
+                ["Ollama:ApiKey"] = "top-secret-embed-key"
+            })
+            .Build();
+
+        var client = new OllamaClient(new StubHttpClientFactory(new HttpClient(handler)), config);
+        var vector = await client.GenerateEmbeddingAsync("pointers in C");
+
+        vector.Should().Equal(0.25f, 0.75f);
+        capturedAuth.Should().Be("Bearer top-secret-embed-key");
     }
 }

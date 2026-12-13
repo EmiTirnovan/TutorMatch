@@ -62,23 +62,31 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Update Ollama Container App if provisioned
+      - name: Update Ollama Container Apps if provisioned
         env:
-          IMAGE_NAME: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          ALL_TAGS: ${{ steps.meta.outputs.tags }}
           AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-tutormatch' }}
-          AZURE_OLLAMA_APP_NAME: ${{ vars.AZURE_OLLAMA_APP_NAME || 'tutormatch-ollama' }}
+          AZURE_OLLAMA_CHAT_APP_NAME: ${{ vars.AZURE_OLLAMA_APP_NAME || 'tutormatch-ollama' }}
+          AZURE_OLLAMA_EMBED_APP_NAME: ${{ vars.AZURE_OLLAMA_EMBED_APP_NAME || 'tutormatch-ollama-embed' }}
         run: |
-          if az containerapp show --name "$AZURE_OLLAMA_APP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" >/dev/null 2>&1; then
-            echo "Updating $AZURE_OLLAMA_APP_NAME with image $IMAGE_NAME..."
-            az containerapp update \
-              --name "$AZURE_OLLAMA_APP_NAME" \
-              --resource-group "$AZURE_RESOURCE_GROUP" \
-              --image "$IMAGE_NAME" \
-              -o none
-            echo "### Ollama Container App Updated" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **Container App:** \`$AZURE_OLLAMA_APP_NAME\`" >> "$GITHUB_STEP_SUMMARY"
-            echo "- **Image:** \`$IMAGE_NAME\`" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Container App '$AZURE_OLLAMA_APP_NAME' is not provisioned yet. Image pushed to $IMAGE_NAME."
-            echo "Run infra/azure/deploy-ollama.sh (or .ps1) once to provision the persistent Azure Files mount and internal ingress."
+          IMAGE_NAME=$(printf '%s\n' "$ALL_TAGS" | grep ':sha-' | head -n 1)
+          if [ -z "$IMAGE_NAME" ]; then
+            IMAGE_NAME=$(printf '%s\n' "$ALL_TAGS" | head -n 1)
+          fi
+          UPDATED=0
+          for APP in "$AZURE_OLLAMA_CHAT_APP_NAME" "$AZURE_OLLAMA_EMBED_APP_NAME"; do
+            if az containerapp show --name "$APP" --resource-group "$AZURE_RESOURCE_GROUP" >/dev/null 2>&1; then
+              echo "Updating $APP with immutable image $IMAGE_NAME..."
+              az containerapp update \
+                --name "$APP" \
+                --resource-group "$AZURE_RESOURCE_GROUP" \
+                --image "$IMAGE_NAME" \
+                -o none
+              echo "- **Container App:** \`$APP\` → \`$IMAGE_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+              UPDATED=$((UPDATED + 1))
+            fi
+          done
+          if [ "$UPDATED" -eq 0 ]; then
+            echo "No Ollama Container Apps provisioned yet. Image pushed to $IMAGE_NAME."
+            echo "Run infra/azure/deploy-ollama.sh once to provision and wire tutormatch-app."
           fi

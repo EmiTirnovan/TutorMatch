@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -19,12 +20,13 @@ public sealed record AiHealthStatus(
     EmbeddingCoverageStatus Embeddings);
 
 /// <summary>
-/// Probes the configured Ollama container (<c>/api/tags</c>) and checks database embedding coverage
-/// so operators can verify AI readiness via <c>GET /health/ai</c>.
+/// Probes the configured Ollama endpoint(s) (<c>/api/tags</c>) and checks database embedding coverage
+/// so operators can verify AI readiness via <c>GET /health/ai</c>. Supports both single-container
+/// deployments and split embedding/chat containers (e.g. Azure Container Apps Express).
 /// </summary>
 public sealed class OllamaHealthService
 {
-    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly TutorMatchDbContext _dbContext;
@@ -48,14 +50,30 @@ public sealed class OllamaHealthService
         var embeddingModelName = string.IsNullOrWhiteSpace(_ollamaOptions.Model) ? "bge-m3" : _ollamaOptions.Model.Trim();
         var chatModelName = string.IsNullOrWhiteSpace(_chatOptions.Model) ? "qwen3:4b-instruct" : _chatOptions.Model.Trim();
 
-        var (reachable, installedModels) = await ProbeInstalledModelsAsync(cancellationToken);
+        var embedBaseUrl = NormalizeBaseUrl(_ollamaOptions.BaseUrl);
+        var chatBaseUrl = NormalizeChatRootUrl(_chatOptions.BaseUrl);
 
-        var embeddingReady = reachable && IsModelInstalled(installedModels, embeddingModelName);
-        var chatReady = reachable && IsModelInstalled(installedModels, chatModelName);
+        var (embedReachable, embedModels) = await ProbeInstalledModelsAsync(embedBaseUrl, _ollamaOptions.ApiKey, cancellationToken);
+
+        bool chatReachable;
+        List<string> chatModels;
+        if (string.Equals(embedBaseUrl, chatBaseUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            chatReachable = embedReachable;
+            chatModels = embedModels;
+        }
+        else
+        {
+            (chatReachable, chatModels) = await ProbeInstalledModelsAsync(chatBaseUrl, _chatOptions.ApiKey, cancellationToken);
+        }
+
+        var embeddingReady = embedReachable && IsModelInstalled(embedModels, embeddingModelName);
+        var chatReady = chatReachable && IsModelInstalled(chatModels, chatModelName);
 
         var tutorsTotal = await _dbContext.Tutors.AsNoTracking().CountAsync(cancellationToken);
         var tutorsWithEmbeddings = await _dbContext.TutorEmbeddings.AsNoTracking().CountAsync(cancellationToken);
 
+        var reachable = embedReachable && chatReachable;
         var isReady = reachable && embeddingReady && chatReady;
 
         return new AiHealthStatus(
@@ -64,6 +82,22 @@ public sealed class OllamaHealthService
             EmbeddingModel: new ModelReadinessStatus(embeddingModelName, embeddingReady),
             ChatModel: new ModelReadinessStatus(chatModelName, chatReady),
             Embeddings: new EmbeddingCoverageStatus(tutorsWithEmbeddings, tutorsTotal));
+    }
+
+    public static string NormalizeBaseUrl(string? rawBaseUrl) =>
+        string.IsNullOrWhiteSpace(rawBaseUrl)
+            ? "http://localhost:11434"
+            : rawBaseUrl.Trim().TrimEnd('/');
+
+    public static string NormalizeChatRootUrl(string? rawChatBaseUrl)
+    {
+        var normalized = NormalizeBaseUrl(rawChatBaseUrl);
+        if (normalized.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized[..^3];
+        }
+
+        return normalized;
     }
 
     public static bool IsModelInstalled(IEnumerable<string> installedModels, string expectedModel)
@@ -100,19 +134,24 @@ public sealed class OllamaHealthService
         return false;
     }
 
-    private async Task<(bool Reachable, List<string> Models)> ProbeInstalledModelsAsync(CancellationToken cancellationToken)
+    private async Task<(bool Reachable, List<string> Models)> ProbeInstalledModelsAsync(
+        string baseUrl,
+        string? apiKey,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var baseUrl = string.IsNullOrWhiteSpace(_ollamaOptions.BaseUrl)
-                ? "http://localhost:11434"
-                : _ollamaOptions.BaseUrl.TrimEnd('/');
-
             var client = _httpClientFactory.CreateClient(OllamaClient.HttpClientName);
             using var timeoutCts = new CancellationTokenSource(ProbeTimeout);
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
-            var response = await client.GetAsync($"{baseUrl}/api/tags", linkedCts.Token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/api/tags");
+            if (!string.IsNullOrWhiteSpace(apiKey) && !string.Equals(apiKey.Trim(), "ollama", StringComparison.OrdinalIgnoreCase))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+            }
+
+            using var response = await client.SendAsync(request, linkedCts.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return (false, []);

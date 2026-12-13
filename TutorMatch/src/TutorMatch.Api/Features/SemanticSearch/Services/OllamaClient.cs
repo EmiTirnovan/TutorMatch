@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,7 @@ public class OllamaClient : IOllamaClient
         {
             boundOptions.BaseUrl = section["BaseUrl"] ?? boundOptions.BaseUrl;
             boundOptions.Model = section["Model"] ?? boundOptions.Model;
+            boundOptions.ApiKey = section["ApiKey"] ?? boundOptions.ApiKey;
             if (int.TryParse(section["TimeoutSeconds"], out var timeout) && timeout > 0)
             {
                 boundOptions.TimeoutSeconds = timeout;
@@ -71,7 +73,17 @@ public class OllamaClient : IOllamaClient
             using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSec));
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
-            var response = await client.PostAsJsonAsync(endpointUri, requestBody, linkedCts.Token);
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpointUri)
+            {
+                Content = JsonContent.Create(requestBody)
+            };
+
+            if (!string.IsNullOrWhiteSpace(_options.ApiKey))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey.Trim());
+            }
+
+            var response = await client.SendAsync(request, linkedCts.Token);
 
             if (!response.IsSuccessStatusCode)
             {
