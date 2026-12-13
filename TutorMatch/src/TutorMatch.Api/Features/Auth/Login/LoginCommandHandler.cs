@@ -8,21 +8,31 @@ namespace TutorMatch.Api.Features.Auth.Login;
 
 public class LoginCommandHandler : ICommandHandler<LoginCommand, Result<AuthResponse>>
 {
+    private const string InvalidCredentialsCode = "Auth.InvalidCredentials";
+    private const string InvalidCredentialsMessage = "Invalid email or password.";
+
+    // Pre-computed valid BCrypt (cost 11) hash used to equalize verification time when the account
+    // does not exist or has no local password (e.g. Google-only accounts), mitigating timing enumeration.
+    public const string DummyPasswordHash = "$2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
     private readonly ITutorRepository? _tutorRepository;
+    private readonly IRefreshTokenService? _refreshTokenService;
 
     public LoginCommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         IJwtTokenGenerator jwtTokenGenerator,
-        ITutorRepository? tutorRepository = null)
+        ITutorRepository? tutorRepository = null,
+        IRefreshTokenService? refreshTokenService = null)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _jwtTokenGenerator = jwtTokenGenerator;
         _tutorRepository = tutorRepository;
+        _refreshTokenService = refreshTokenService;
     }
 
     public Task<Result<AuthResponse>> HandleAsync(LoginCommand command, CancellationToken cancellationToken = default)
@@ -32,31 +42,22 @@ public class LoginCommandHandler : ICommandHandler<LoginCommand, Result<AuthResp
         if (string.IsNullOrWhiteSpace(command.Email) || string.IsNullOrWhiteSpace(command.Password))
         {
             return Task.FromResult(Result<AuthResponse>.Failure(
-                Error.Validation("Auth.InvalidCredentials", "Invalid email or password.")));
+                Error.Validation(InvalidCredentialsCode, InvalidCredentialsMessage)));
         }
 
         var normalizedEmail = command.Email.Trim().ToLowerInvariant();
         var user = _userRepository.GetByEmail(normalizedEmail);
-        if (user is null)
+        var hasUsablePassword = user is not null && !string.IsNullOrEmpty(user.PasswordHash);
+        var hashToVerify = hasUsablePassword ? user!.PasswordHash! : DummyPasswordHash;
+
+        var isValidPassword = _passwordHasher.VerifyPassword(command.Password, hashToVerify);
+        if (!hasUsablePassword || !isValidPassword)
         {
             return Task.FromResult(Result<AuthResponse>.Failure(
-                Error.Validation("Auth.InvalidCredentials", "Invalid email or password.")));
+                Error.Validation(InvalidCredentialsCode, InvalidCredentialsMessage)));
         }
 
-        if (string.IsNullOrEmpty(user.PasswordHash))
-        {
-            return Task.FromResult(Result<AuthResponse>.Failure(
-                Error.Validation("Auth.InvalidCredentials", "This account was registered with Google Sign-In. Please sign in with Google.")));
-        }
-
-        var isValidPassword = _passwordHasher.VerifyPassword(command.Password, user.PasswordHash);
-        if (!isValidPassword)
-        {
-            return Task.FromResult(Result<AuthResponse>.Failure(
-                Error.Validation("Auth.InvalidCredentials", "Invalid email or password.")));
-        }
-
-        if (user.Role.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
+        if (user!.Role.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
         {
             if (_tutorRepository is not null && _tutorRepository.GetById(user.Id) is null)
             {
@@ -65,7 +66,8 @@ public class LoginCommandHandler : ICommandHandler<LoginCommand, Result<AuthResp
         }
 
         var token = _jwtTokenGenerator.GenerateToken(user);
-        var response = new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role);
+        var refreshToken = _refreshTokenService?.IssueToken(user.Id).Token ?? string.Empty;
+        var response = new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role, refreshToken);
 
         return Task.FromResult(Result<AuthResponse>.Success(response));
     }

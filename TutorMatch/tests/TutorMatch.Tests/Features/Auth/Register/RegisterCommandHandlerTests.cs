@@ -134,4 +134,24 @@ public class RegisterCommandHandlerTests
         result.Error.Type.Should().Be(ErrorType.Validation);
         result.Error.Code.Should().Be("Auth.InvalidName");
     }
+
+    [Fact]
+    public async Task Given_RefreshTokenServiceConfigured_When_Registering_Then_ReturnsAndPersistsRefreshToken()
+    {
+        var refreshRepo = new FakeRefreshTokenRepository();
+        var refreshGenerator = new RefreshTokenGenerator();
+        var refreshService = new RefreshTokenService(refreshRepo, refreshGenerator, Options.Create(new JwtOptions()));
+        var handler = new RegisterCommandHandler(
+            _userRepository,
+            _studentRepository,
+            _passwordHasher,
+            _jwtTokenGenerator,
+            refreshTokenService: refreshService);
+
+        var result = await handler.HandleAsync(new RegisterCommand("rt.reg@tutormatch.ro", "Password123!", "RT Reg", "Student"));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RefreshToken.Should().NotBeNullOrWhiteSpace();
+        refreshRepo.GetByTokenHash(refreshGenerator.HashToken(result.Value.RefreshToken)).Should().NotBeNull();
+    }
 }

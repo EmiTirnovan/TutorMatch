@@ -10,10 +10,12 @@ namespace TutorMatch.Api.Infrastructure.Security;
 public class JwtTokenGenerator : IJwtTokenGenerator
 {
     private readonly JwtOptions _options;
+    private readonly TimeProvider _timeProvider;
 
-    public JwtTokenGenerator(IOptions<JwtOptions> options)
+    public JwtTokenGenerator(IOptions<JwtOptions> options, TimeProvider? timeProvider = null)
     {
         _options = options.Value;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public string GenerateToken(User user)
@@ -24,6 +26,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         tokenHandler.OutboundClaimTypeMap.Clear();
 
         var key = Encoding.UTF8.GetBytes(_options.SecretKey);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
 
         var claims = new List<Claim>
         {
@@ -36,7 +39,8 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(claims),
-            Expires = DateTime.UtcNow.AddMinutes(_options.ExpirationMinutes),
+            NotBefore = now,
+            Expires = now.AddMinutes(_options.ExpirationMinutes),
             Issuer = _options.Issuer,
             Audience = _options.Audience,
             SigningCredentials = new SigningCredentials(

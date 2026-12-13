@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 
 namespace TutorMatch.Api.Common.Results;
 
@@ -32,6 +32,7 @@ public static class ResultExtensions
 
         return error.Type switch
         {
+            ErrorType.Unauthorized => TypedResults.Json(body, statusCode: StatusCodes.Status401Unauthorized),
             ErrorType.NotFound => TypedResults.NotFound(body),
             ErrorType.Conflict => TypedResults.Conflict(body),
             ErrorType.Failure => TypedResults.Json(body, statusCode: StatusCodes.Status500InternalServerError),

@@ -17,19 +17,22 @@ public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Resul
     private readonly ITutorRepository? _tutorRepository;
     private readonly IGoogleAuthService _googleAuthService;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IRefreshTokenService? _refreshTokenService;
 
     public GoogleAuthCommandHandler(
         IUserRepository userRepository,
         IStudentRepository studentRepository,
         IGoogleAuthService googleAuthService,
         IJwtTokenGenerator jwtTokenGenerator,
-        ITutorRepository? tutorRepository = null)
+        ITutorRepository? tutorRepository = null,
+        IRefreshTokenService? refreshTokenService = null)
     {
         _userRepository = userRepository;
         _studentRepository = studentRepository;
         _googleAuthService = googleAuthService;
         _jwtTokenGenerator = jwtTokenGenerator;
         _tutorRepository = tutorRepository;
+        _refreshTokenService = refreshTokenService;
     }
 
     public async Task<Result<AuthResponse>> HandleAsync(GoogleAuthCommand command, CancellationToken cancellationToken = default)
@@ -201,6 +204,7 @@ public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Resul
     private AuthResponse CreateAuthResponse(User user)
     {
         var token = _jwtTokenGenerator.GenerateToken(user);
-        return new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role);
+        var refreshToken = _refreshTokenService?.IssueToken(user.Id).Token ?? string.Empty;
+        return new AuthResponse(token, user.Id, user.Email, user.FullName, user.Role, refreshToken);
     }
 }

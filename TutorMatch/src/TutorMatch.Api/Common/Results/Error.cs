@@ -1,4 +1,4 @@
-﻿namespace TutorMatch.Api.Common.Results;
+namespace TutorMatch.Api.Common.Results;
 
 public record Error(string Code, string Description, ErrorType Type)
 {
@@ -9,6 +9,9 @@ public record Error(string Code, string Description, ErrorType Type)
 
     public static Error Validation(string code, string description) =>
         new(code, description, ErrorType.Validation);
+
+    public static Error Unauthorized(string code, string description) =>
+        new(code, description, ErrorType.Unauthorized);
 
     public static Error Conflict(string code, string description) =>
         new(code, description, ErrorType.Conflict);

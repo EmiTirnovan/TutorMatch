@@ -206,4 +206,164 @@ describe('AuthService', () => {
     expect(restoredService.currentUser()).toBeNull();
     expect(localStorage.getItem('tutormatch_token')).toBeNull();
   });
+
+  it('Given_ExpiredAccessTokenWithRefreshTokenInStorage_When_ServiceInstantiated_Then_PreservesUserAndRefreshTokenForRenewal', () => {
+    localStorage.setItem('tutormatch_token', expiredToken);
+    localStorage.setItem('tutormatch_refresh_token', 'stored-refresh-token');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        AuthService,
+        { provide: Router, useValue: router }
+      ]
+    });
+
+    const restoredService = TestBed.inject(AuthService);
+    expect(restoredService.isAuthenticated()).toBe(true);
+    expect(restoredService.token()).toBeNull();
+    expect(restoredService.getRefreshToken()).toBe('stored-refresh-token');
+    expect(restoredService.currentUser()?.email).toBe('old@tutormatch.ro');
+  });
+
+  it('Given_LoginWithRefreshToken_When_Success_Then_PersistsRefreshTokenInSignalAndStorage', () => {
+    const mockResponse: AuthResponse = {
+      token: validToken,
+      refreshToken: 'refresh-token-1',
+      userId: 'user-1',
+      email: 'user@tutormatch.ro',
+      fullName: 'Ion Popescu',
+      role: 'Student'
+    };
+
+    service.login({ email: 'user@tutormatch.ro', password: 'password123' }).subscribe();
+
+    const req = httpMock.expectOne('/api/auth/login');
+    req.flush(mockResponse);
+
+    expect(service.getRefreshToken()).toBe('refresh-token-1');
+    expect(localStorage.getItem('tutormatch_refresh_token')).toBe('refresh-token-1');
+  });
+
+  it('Given_StoredRefreshToken_When_RefreshingAccessToken_Then_RotatesTokensAndUpdatesStorage', () => {
+    service.handleAuthSuccess({
+      token: validToken,
+      refreshToken: 'refresh-token-old',
+      userId: 'user-1',
+      email: 'user@tutormatch.ro',
+      fullName: 'Ion Popescu',
+      role: 'Student'
+    });
+
+    const refreshedResponse: AuthResponse = {
+      token: tutorToken,
+      refreshToken: 'refresh-token-new',
+      userId: 'user-1',
+      email: 'user@tutormatch.ro',
+      fullName: 'Ion Popescu',
+      role: 'Student'
+    };
+
+    let received: AuthResponse | undefined;
+    service.refreshAccessToken().subscribe((res) => (received = res));
+
+    const req = httpMock.expectOne('/api/auth/refresh');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ refreshToken: 'refresh-token-old' });
+    req.flush(refreshedResponse);
+
+    expect(received).toEqual(refreshedResponse);
+    expect(service.getToken()).toBe(tutorToken);
+    expect(service.getRefreshToken()).toBe('refresh-token-new');
+    expect(localStorage.getItem('tutormatch_token')).toBe(tutorToken);
+    expect(localStorage.getItem('tutormatch_refresh_token')).toBe('refresh-token-new');
+  });
+
+  it('Given_ConcurrentRefreshCalls_When_InFlight_Then_SendsOnlyOneRefreshRequestAndSharesResponse', () => {
+    service.handleAuthSuccess({
+      token: validToken,
+      refreshToken: 'refresh-shared-1',
+      userId: 'user-1',
+      email: 'user@tutormatch.ro',
+      fullName: 'Ion Popescu',
+      role: 'Student'
+    });
+
+    const responses: AuthResponse[] = [];
+    service.refreshAccessToken().subscribe((res) => responses.push(res));
+    service.refreshAccessToken().subscribe((res) => responses.push(res));
+
+    const req = httpMock.expectOne('/api/auth/refresh');
+    const rotated: AuthResponse = {
+      token: tutorToken,
+      refreshToken: 'refresh-shared-2',
+      userId: 'user-1',
+      email: 'user@tutormatch.ro',
+      fullName: 'Ion Popescu',
+      role: 'Student'
+    };
+    req.flush(rotated);
+
+    expect(responses).toEqual([rotated, rotated]);
+    expect(service.getRefreshToken()).toBe('refresh-shared-2');
+  });
+
+  it('Given_NoRefreshToken_When_RefreshingAccessToken_Then_ErrorsWithoutHttpCall', () => {
+    let errored = false;
+    service.refreshAccessToken().subscribe({
+      error: () => {
+        errored = true;
+      }
+    });
+
+    expect(errored).toBe(true);
+    httpMock.expectNone('/api/auth/refresh');
+  });
+
+  it('Given_AuthenticatedUserWithRefreshToken_When_Logout_Then_RevokesOnServerClearsStorageAndNavigates', () => {
+    service.handleAuthSuccess({
+      token: validToken,
+      refreshToken: 'refresh-to-revoke',
+      userId: 'user-1',
+      email: 'user@tutormatch.ro',
+      fullName: 'Ion Popescu',
+      role: 'Student'
+    });
+
+    service.logout();
+
+    const req = httpMock.expectOne('/api/auth/logout');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ refreshToken: 'refresh-to-revoke' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.getToken()).toBeNull();
+    expect(service.getRefreshToken()).toBeNull();
+    expect(localStorage.getItem('tutormatch_token')).toBeNull();
+    expect(localStorage.getItem('tutormatch_refresh_token')).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('Given_AuthenticatedUser_When_HandleSessionExpired_Then_ClearsSessionAndNavigatesWithoutLogoutCall', () => {
+    service.handleAuthSuccess({
+      token: validToken,
+      refreshToken: 'expired-refresh',
+      userId: 'user-1',
+      email: 'user@tutormatch.ro',
+      fullName: 'Ion Popescu',
+      role: 'Student'
+    });
+
+    service.handleSessionExpired();
+
+    httpMock.expectNone('/api/auth/logout');
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.getToken()).toBeNull();
+    expect(service.getRefreshToken()).toBeNull();
+    expect(localStorage.getItem('tutormatch_refresh_token')).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+  });
 });

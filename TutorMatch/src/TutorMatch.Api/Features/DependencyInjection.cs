@@ -1,4 +1,4 @@
-﻿using System.ClientModel;
+using System.ClientModel;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -8,6 +8,8 @@ using TutorMatch.Api.Common.Results;
 using TutorMatch.Api.Features.Auth;
 using TutorMatch.Api.Features.Auth.Google;
 using TutorMatch.Api.Features.Auth.Login;
+using TutorMatch.Api.Features.Auth.Logout;
+using TutorMatch.Api.Features.Auth.Refresh;
 using TutorMatch.Api.Features.Auth.Register;
 using TutorMatch.Api.Features.Chat;
 using TutorMatch.Api.Features.SemanticSearch;
@@ -44,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<RegisterCommand, Result<AuthResponse>>, RegisterCommandHandler>();
         services.AddScoped<ICommandHandler<LoginCommand, Result<AuthResponse>>, LoginCommandHandler>();
         services.AddScoped<ICommandHandler<GoogleAuthCommand, Result<AuthResponse>>, GoogleAuthCommandHandler>();
+        services.AddScoped<ICommandHandler<RefreshTokenCommand, Result<AuthResponse>>, RefreshTokenCommandHandler>();
+        services.AddScoped<ICommandHandler<LogoutCommand, Result>, LogoutCommandHandler>();
 
         // Tutors CQRS Handlers
         services.AddScoped<ICommandHandler<UpdateTutorCommand>, UpdateTutorCommandHandler>();

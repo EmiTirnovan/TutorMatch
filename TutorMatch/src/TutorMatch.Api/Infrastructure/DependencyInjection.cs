@@ -79,12 +79,15 @@ public static class DependencyInjection
     private static void RegisterCommonServices(IServiceCollection services)
     {
         services.AddScoped<IUserRepository, SqliteUserRepository>();
+        services.AddScoped<IRefreshTokenRepository, SqliteRefreshTokenRepository>();
         services.AddScoped<ITutorRepository, SqliteTutorRepository>();
         services.AddScoped<ISessionRepository, SqliteSessionRepository>();
         services.AddScoped<IStudentRepository, SqliteStudentRepository>();
         services.AddScoped<IRatingRepository, SqliteRatingRepository>();
 
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
     }
@@ -147,12 +150,15 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IUserRepository, SqliteUserRepository>();
+        services.AddScoped<IRefreshTokenRepository, SqliteRefreshTokenRepository>();
         services.AddScoped<ITutorRepository, SqliteTutorRepository>();
         services.AddScoped<ISessionRepository, SqliteSessionRepository>();
         services.AddScoped<IStudentRepository, SqliteStudentRepository>();
         services.AddScoped<IRatingRepository, SqliteRatingRepository>();
 
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
 
