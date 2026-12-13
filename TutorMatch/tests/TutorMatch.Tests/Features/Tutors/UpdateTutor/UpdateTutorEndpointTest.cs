@@ -16,12 +16,13 @@ public class UpdateTutorEndpointTests : IDisposable
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
+    private readonly string _connectionString = $"Data Source=update-tutor-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
     private readonly DbConnection _connection;
 
     public UpdateTutorEndpointTests()
     {
-        // 1. Open a shared connection to keep the in-memory DB alive
-        _connection = new SqliteConnection("DataSource=:memory:");
+        // 1. Open a keep-alive connection to keep the named shared-cache in-memory DB alive
+        _connection = new SqliteConnection(_connectionString);
         _connection.Open();
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -32,10 +33,10 @@ public class UpdateTutorEndpointTests : IDisposable
                 var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<TutorMatchDbContext>));
                 if (descriptor != null) services.Remove(descriptor);
 
-                // 3. Add DbContext using the open connection
+                // 3. Add DbContext using the shared-cache connection string so concurrent scopes get independent connections
                 services.AddDbContext<TutorMatchDbContext>(options =>
                 {
-                    options.UseSqlite(_connection);
+                    options.UseSqlite(_connectionString);
                 });
             });
         });
@@ -162,8 +163,8 @@ public class UpdateTutorEndpointTests : IDisposable
 
     public void Dispose()
     {
-        _connection.Dispose();
-        _factory.Dispose();
         _client.Dispose();
+        _factory.Dispose();
+        _connection.Dispose();
     }
 }

@@ -68,7 +68,8 @@ public class GlobalExceptionHandlerTests
 
     private static (WebApplicationFactory<Program> Factory, SqliteConnection Connection) CreateFactory(string environment)
     {
-        var connection = new SqliteConnection("DataSource=:memory:");
+        var connectionString = $"Data Source=global-exception-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        var connection = new SqliteConnection(connectionString);
         connection.Open();
 
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -83,7 +84,7 @@ public class GlobalExceptionHandlerTests
                     services.Remove(dbDescriptor);
                 }
 
-                services.AddDbContext<TutorMatchDbContext>(options => options.UseSqlite(connection));
+                services.AddDbContext<TutorMatchDbContext>(options => options.UseSqlite(connectionString));
                 services.RemoveAll<ISessionRepository>();
                 services.AddScoped<ISessionRepository, ThrowingSessionRepository>();
             });
