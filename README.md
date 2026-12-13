@@ -49,6 +49,8 @@ Raportul se generează în `frontend/coverage/`.
 
 **Migrări Azure SQL (producție):** migrațiile SQL Server sunt separate în `TutorMatch/src/TutorMatch.Api/Infrastructure/Persistence/SqlServerMigrations/` (`SqlServerTutorMatchDbContext`). Vezi ghidul complet pentru migrări, tranziție Azure SQL și configurare Azure Container Apps în [docs/azure-sql-migrations.md](docs/azure-sql-migrations.md).
 
+**Deploy AI Ollama pe Azure (`bge-m3` & `qwen3:4b-instruct`):** vezi containerul dedicat (`infra/ollama/Dockerfile`), scripturile de provisioning Azure CLI (`infra/azure/deploy-ollama.sh` / `.ps1`) și ghidul de operare & cost control în [docs/azure-ollama-deployment.md](docs/azure-ollama-deployment.md).
+
 **Echipa:** Emi, Razvan, Cosmin, Valentin, Andrei  
 **Stadiu document:** împărțirea pe module (sprint-urile se stabilesc ulterior)
 

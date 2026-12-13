@@ -16,4 +16,11 @@ public class OllamaOptions
 
     // Strict budget for the user-facing search query embedding; past it the search falls back to keywords.
     public int QueryTimeoutMilliseconds { get; set; } = DefaultQueryTimeoutMilliseconds;
+
+    // Enables sequential background backfilling of missing tutor embeddings on startup (with retries for cloud cold starts).
+    public bool BackfillMissingEmbeddingsOnStartup { get; set; }
+
+    public int BackfillMaxAttempts { get; set; } = 5;
+
+    public int BackfillRetryDelaySeconds { get; set; } = 15;
 }

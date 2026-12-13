@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using TutorMatch.Api.Features.Auth;
 using TutorMatch.Api.Features.Chat;
 using TutorMatch.Api.Features.Discovery;
+using TutorMatch.Api.Features.SemanticSearch.Services;
 using TutorMatch.Api.Features.Sessions;
 using TutorMatch.Api.Features.Students;
 using TutorMatch.Api.Features.Subjects;
@@ -77,6 +78,14 @@ public static class EndpointMappingExtensions
                     status = "ready",
                     provider = dbContext.Database.ProviderName
                 });
+            })
+            .AllowAnonymous()
+            .ExcludeFromDescription();
+
+        app.MapGet("/health/ai", async (OllamaHealthService aiHealth, CancellationToken cancellationToken) =>
+            {
+                var status = await aiHealth.CheckAsync(cancellationToken);
+                return Results.Ok(status);
             })
             .AllowAnonymous()
             .ExcludeFromDescription();

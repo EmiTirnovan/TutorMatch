@@ -1,0 +1,51 @@
+# Local Docker Compose stack mirroring the Azure Container Apps topology:
+# tutormatch-app (API + Angular SPA) + internal tutormatch-ollama (bge-m3 & qwen3:4b-instruct)
+services:
+  ollama:
+    build:
+      context: .
+      dockerfile: infra/ollama/Dockerfile
+    container_name: tutormatch-ollama
+    ports:
+      - "11434:11434"
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      OLLAMA_NUM_PARALLEL: "2"
+      OLLAMA_PRELOAD_MODELS: "bge-m3 qwen3:4b-instruct"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tutormatch-app
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Jwt__SecretKey: "${JWT_SECRET_KEY:-LocalDockerComposeDevSecretKeyMustBeAtLeast32Chars!}"
+      AllowedOrigins: "http://localhost:8080"
+      DemoSeed__Enabled: "true"
+      DemoSeed__Password: "${DEMO_SEED_PASSWORD:-TutorMatch2026!}"
+      Ollama__BaseUrl: "http://ollama:11434"
+      Ollama__Model: "bge-m3"
+      Ollama__TimeoutSeconds: "60"
+      Ollama__QueryTimeoutMilliseconds: "8000"
+      Ollama__BackfillMissingEmbeddingsOnStartup: "true"
+      TutorChat__BaseUrl: "http://ollama:11434/v1"
+      TutorChat__Model: "qwen3:4b-instruct"
+      TutorChat__TimeoutSeconds: "120"
+
+volumes:
+  ollama-models:
