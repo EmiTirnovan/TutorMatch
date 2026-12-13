@@ -1,241 +1,115 @@
 <div class="landing">
-  <!-- Full-bleed Hero Section with Ken Burns Background Image & Mouse-tracking Spotlight -->
-  <section
-    id="hero"
-    class="hero"
-    aria-labelledby="hero-title"
-    (mousemove)="onHeroMouseMove($event)"
-    [style.--mouse-x]="spotlightX()"
-    [style.--mouse-y]="spotlightY()"
-  >
-    <div class="hero-media" aria-hidden="true">
-      <img
-        src="/images/landing-hero.jpg"
-        alt="University students collaborating in a modern study hub"
-        class="hero-image animate-ken-burns"
-        data-testid="landing-hero-image"
-        fetchpriority="high"
-      />
-      <div class="hero-scrim"></div>
-      <div class="hero-spotlight"></div>
-    </div>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="badge badge-primary">University peer tutoring</span>
+        <h1 id="hero-title" class="hero-title">
+          Learn from students who already passed the course.
+        </h1>
+        <p class="hero-lead">
+          Describe what you're stuck on, compare tutors from your university, and book an online or
+          in-person session.
+        </p>
 
-    <div class="hero-content">
-      <div class="hero-badge animate-fade-in-up">
-        <svg
-          class="badge-icon"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 2l2.39 2.39 3.38-.46.46 3.38L20.62 9.7 19 12.69l1.62 2.99-2.39 2.39-.46 3.38-3.38-.46L12 22l-2.39-2.39-3.38.46-.46-3.38L3.38 14.3 5 11.31 3.38 8.32l2.39-2.39.46-3.38 3.38.46L12 2z" />
-          <path d="m9 12 2 2 4-4" />
-        </svg>
-        <span>Verified University Peer Tutoring</span>
-      </div>
+        <div class="hero-search" data-testid="landing-search">
+          <app-semantic-search-bar [(query)]="query" (searchRequested)="onSearch($event)" />
+          <app-prompt-chips (promptSelected)="onPromptSelected($event)" />
+        </div>
 
-      <h1 id="hero-title" class="hero-title animate-fade-in-up delay-100">
-        Learn from peers who aced the course.
-      </h1>
-
-      <p class="hero-lead animate-fade-in-up delay-200">
-        Find verified university tutors for coding, math, and engineering.
-      </p>
-
-      <div class="hero-actions animate-fade-in-up delay-300">
-        <a
-          routerLink="/login"
-          class="hero-btn hero-btn-primary shimmer-btn"
-          data-testid="landing-login-btn"
-        >
-          <span>Log in with university account</span>
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+        <div class="hero-actions">
+          <a
+            routerLink="/tutors/search"
+            class="btn btn-primary"
+            data-testid="landing-find-tutor-btn"
+            >Find a tutor</a
           >
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
-        </a>
-
-        <a
-          routerLink="/tutors/search"
-          class="hero-btn hero-btn-glass"
-          data-testid="landing-find-tutor-btn"
-        >
-          <span>Explore tutors</span>
-        </a>
+          <a
+            routerLink="/register"
+            [queryParams]="{ role: 'tutor' }"
+            class="btn btn-secondary"
+            data-testid="landing-become-tutor-btn"
+            >Become a tutor</a
+          >
+        </div>
       </div>
 
-      <div class="hero-search animate-fade-in-up delay-400" data-testid="landing-search">
-        <app-semantic-search-bar [(query)]="query" (searchRequested)="onSearch($event)" />
-        <app-prompt-chips (promptSelected)="onPromptSelected($event)" />
-      </div>
-
-      <p class="hero-tutor-link animate-fade-in-up delay-400">
-        Further along in your studies?
-        <a
-          routerLink="/register"
-          [queryParams]="{ role: 'tutor' }"
-          data-testid="landing-become-tutor-btn"
-          >Become a tutor &rarr;</a
-        >
-      </p>
-    </div>
-
-    <a
-      href="#features"
-      class="scroll-indicator"
-      aria-label="Scroll to features"
-      (click)="scrollToFeatures($event)"
-    >
-      <span class="scroll-label">Scroll</span>
-      <svg
-        class="scroll-chevron"
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6" />
-      </svg>
-    </a>
-  </section>
-
-  <!-- Bento Grid Features Section -->
-  <section
-    id="features"
-    class="features-section"
-    aria-labelledby="features-title"
-    data-testid="landing-features"
-  >
-    <div class="features-container">
-      <div class="features-header bento-reveal">
-        <span class="features-eyebrow">Built for STEM &amp; University Students</span>
-        <h2 id="features-title" class="features-title">
-          Precision peer learning, engineered for clarity.
-        </h2>
-      </div>
-
-      <div class="bento-grid">
-        <!-- Bento Card 1: Natural-language search -->
-        <article class="bento-card bento-reveal" data-testid="landing-semantic">
-          <div>
-            <div class="bento-icon bento-icon-indigo" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-              </svg>
-            </div>
-            <h3 class="bento-title">Natural-language search</h3>
-            <p class="bento-desc">
-              Describe the exact concept you are stuck on. Semantic matching connects you with up to
-              five peers who mastered that syllabus, with automatic keyword search fallback.
-            </p>
-          </div>
-          <div class="bento-footer">
-            <button
-              type="button"
-              class="search-preview-pill"
-              (click)="onPromptSelected('Pointers in C, AVL trees, SQL')"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <span>Pointers in C, AVL trees, SQL...</span>
-            </button>
-          </div>
-        </article>
-
-        <!-- Bento Card 2: Verified peers, real results -->
-        <article class="bento-card bento-reveal bento-delay-1" data-testid="landing-verified">
-          <div>
-            <div class="bento-icon bento-icon-emerald" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="8" r="6" />
-                <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
-              </svg>
-            </div>
-            <h3 class="bento-title">Verified peers, real results</h3>
-            <p class="bento-desc">
-              Every tutor is authenticated via university credentials and rated by students after
-              completed sessions.
-            </p>
-          </div>
-          <div class="bento-footer bento-stats">
-            <div>
-              <div class="stat-value">4.96 &#9733;</div>
-              <div class="stat-label">Average rating</div>
-            </div>
-            <div>
-              <div class="stat-value">1,200+</div>
-              <div class="stat-label">Completed sessions</div>
-            </div>
-          </div>
-        </article>
-
-        <!-- Bento Card 3: Escrow & 12h free cancellation -->
-        <article class="bento-card bento-reveal bento-delay-2" data-testid="landing-protection">
-          <div>
-            <div class="bento-icon bento-icon-slate" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </div>
-            <h3 class="bento-title">Escrow &amp; 12h free cancellation</h3>
-            <p class="bento-desc">
-              Funds are held securely in escrow until your session wraps. Plans change? Cancel for
-              free up to 12 hours before start.
-            </p>
-          </div>
-          <div class="bento-footer bento-trust">
-            <span class="trust-pill">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-              Protected booking
-            </span>
-            <span class="trust-note">100% transparent</span>
-          </div>
-        </article>
+      <div class="hero-media">
+        <img
+          src="/images/landing-hero.jpg"
+          alt="Two university students collaborating over a laptop and notebook"
+          class="hero-photo"
+          data-testid="landing-hero-image"
+          fetchpriority="high"
+        />
       </div>
     </div>
   </section>
 
-  <!-- Minimal Dark Footer -->
+  <section class="steps-section" aria-labelledby="how-title" data-testid="landing-how-it-works">
+    <div class="container">
+      <h2 id="how-title" class="section-title">How it works</h2>
+      <ol class="steps-grid">
+        <li class="step-item">
+          <span class="step-num" aria-hidden="true">01</span>
+          <h3>Describe what you need</h3>
+          <p class="text-muted">
+            Search by subject or write your question in plain words. If smart search is unavailable,
+            keyword search takes over automatically.
+          </p>
+        </li>
+        <li class="step-item">
+          <span class="step-num" aria-hidden="true">02</span>
+          <h3>Compare tutors</h3>
+          <p class="text-muted">
+            Check subjects, hourly rates, ratings from past sessions, and open availability slots.
+          </p>
+        </li>
+        <li class="step-item">
+          <span class="step-num" aria-hidden="true">03</span>
+          <h3>Book and meet</h3>
+          <p class="text-muted">
+            Choose an online or in-person session. Cancel for free up to 12 hours before start.
+          </p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="cta-section" aria-labelledby="tutors-title" data-testid="landing-for-tutors">
+    <div class="container">
+      <div class="card cta-card">
+        <div>
+          <h2 id="tutors-title">Want to teach what you know?</h2>
+          <p class="text-muted cta-lead">
+            Create a tutor profile, set your hourly rate, and choose when you're available.
+          </p>
+        </div>
+        <div class="cta-actions">
+          <a
+            routerLink="/register"
+            [queryParams]="{ role: 'tutor' }"
+            class="btn btn-accent"
+            data-testid="landing-tutors-cta"
+            >Become a tutor</a
+          >
+          <a routerLink="/login" class="btn btn-secondary" data-testid="landing-final-login-btn"
+            >Log in</a
+          >
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer class="landing-footer" data-testid="landing-footer">
-    <div class="footer-container">
+    <div class="container footer-inner">
       <div class="footer-brand">
-        <span class="footer-dot" aria-hidden="true"></span>
         <span class="footer-name">TutorMatch</span>
-        <span class="footer-copy">&copy; 2026 TutorMatch. All rights reserved.</span>
+        <span class="text-muted text-sm">University peer tutoring</span>
       </div>
       <nav class="footer-links" aria-label="Footer">
         <a routerLink="/tutors/search">Discover tutors</a>
-        <a routerLink="/register" [queryParams]="{ role: 'tutor' }" data-testid="landing-tutors-cta"
-          >Become a tutor</a
-        >
-        <a routerLink="/login" data-testid="landing-final-login-btn">Log in</a>
+        <a routerLink="/register" [queryParams]="{ role: 'tutor' }">Become a tutor</a>
+        <a routerLink="/login">Log in</a>
       </nav>
     </div>
   </footer>
