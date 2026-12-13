@@ -1,351 +1,45 @@
 using System.Diagnostics.CodeAnalysis;
-using System.IO.Pipelines;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Http.Features;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
-using TutorMatch.Api.Domain.Common;
-using TutorMatch.Api.Domain.Students;
-using TutorMatch.Api.Domain.Tutors;
-using TutorMatch.Api.Domain.Tutors.Events;
-using TutorMatch.Api.Domain.Users;
 using TutorMatch.Api.Features;
-using TutorMatch.Api.Features.Auth;
 using TutorMatch.Api.Features.Chat;
-using TutorMatch.Api.Features.Discovery;
 using TutorMatch.Api.Features.SemanticSearch;
-using TutorMatch.Api.Features.SemanticSearch.Notifications;
-using TutorMatch.Api.Features.SemanticSearch.Services;
-using TutorMatch.Api.Features.Sessions;
-using TutorMatch.Api.Features.Students;
-using TutorMatch.Api.Features.Subjects;
-using TutorMatch.Api.Features.Tutors;
 using TutorMatch.Api.Infrastructure;
 using TutorMatch.Api.Infrastructure.Cloud;
-using TutorMatch.Api.Infrastructure.Persistence;
-using TutorMatch.Api.Infrastructure.Security;
+using TutorMatch.Api.Infrastructure.Extensions;
 
 // Bootstrapping logic cannot be effectively unit-tested.
 [ExcludeFromCodeCoverage]
 public class Program
 {
-    public static void Main(String[] args)
+    public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
 
-        // Options configuration
-        builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
-        builder.Services.Configure<GoogleAuthOptions>(builder.Configuration.GetSection(GoogleAuthOptions.SectionName));
-
-        builder.Services.AddEndpointsApiExplorer();
-        builder.Services.AddSwaggerGen(options =>
-        {
-            options.SwaggerDoc("v2", new OpenApiInfo
-            {
-                Title = "TutorMatch API v2",
-                Version = "v2",
-                Description = "TutorMatch API Version 2 - Next generation endpoints with subject selection and custom details."
-            });
-            options.SwaggerDoc("v1", new OpenApiInfo
-            {
-                Title = "TutorMatch API v1",
-                Version = "v1",
-                Description = "TutorMatch API Version 1"
-            });
-
-            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-            {
-                Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
-                Name = "Authorization",
-                In = ParameterLocation.Header,
-                Type = SecuritySchemeType.Http,
-                Scheme = "Bearer",
-                BearerFormat = "JWT"
-            });
-            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
-            {
-                [new OpenApiSecuritySchemeReference("Bearer", document)] = []
-            });
-            options.DocInclusionPredicate((docName, apiDesc) =>
-            {
-                if (string.IsNullOrEmpty(apiDesc.GroupName))
-                {
-                    return true;
-                }
-                return string.Equals(apiDesc.GroupName, docName, StringComparison.OrdinalIgnoreCase);
-            });
-        });
-
-        var allowedOrigins = AzureRuntimeConfiguration.ResolveAllowedOrigins(builder.Configuration);
-
-        builder.Services.AddCors(options =>
-        {
-            options.AddDefaultPolicy(policy =>
-            {
-                policy.WithOrigins(allowedOrigins)
-                      .AllowAnyHeader()
-                      .AllowAnyMethod();
-            });
-        });
-
-        // Configure JWT Bearer Authentication
-        var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
-        var defaultDevSecret = new JwtOptions().SecretKey;
-        if (!builder.Environment.IsDevelopment() &&
-            (string.IsNullOrWhiteSpace(jwtOptions.SecretKey) ||
-             jwtOptions.SecretKey.Length < 32 ||
-             string.Equals(jwtOptions.SecretKey, defaultDevSecret, StringComparison.Ordinal)))
-        {
-            throw new InvalidOperationException(
-                "Jwt:SecretKey must be explicitly configured with a strong secret of at least 32 characters in non-Development environments.");
-        }
-
-        var keyBytes = Encoding.UTF8.GetBytes(jwtOptions.SecretKey);
-
-        builder.Services.AddAuthentication(options =>
-        {
-            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-        })
-        .AddJwtBearer(options =>
-        {
-            options.MapInboundClaims = false;
-            options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
-            options.SaveToken = true;
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
-                ValidateIssuer = true,
-                ValidIssuer = jwtOptions.Issuer,
-                ValidateAudience = true,
-                ValidAudience = jwtOptions.Audience,
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero,
-                NameClaimType = "name",
-                RoleClaimType = "role"
-            };
-        });
-
-        builder.Services.AddAuthorization();
-
-        // Configure persistence (SQLite for local/dev, Azure SQL / SQL Server in production)
-        builder.Services.AddPersistence(builder.Configuration);
-
-        builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddCqrs();
-        builder.Services.AddMeetingService(builder.Configuration);
-        builder.Services.AddSemanticSearchRateLimiting();
-        builder.Services.AddTutorChatRateLimiting();
+        builder.Services
+            .AddSwaggerConfiguration()
+            .AddCorsPolicy(builder.Configuration)
+            .AddJwtAuthentication(builder.Configuration, builder.Environment)
+            .AddPersistence(builder.Configuration)
+            .AddSingleton(TimeProvider.System)
+            .AddCqrs()
+            .AddMeetingService(builder.Configuration)
+            .AddSemanticSearchRateLimiting()
+            .AddTutorChatRateLimiting();
 
         var app = builder.Build();
 
         app.UseForwardedHeaders(AzureRuntimeConfiguration.CreateForwardedHeadersOptions());
-
-        // Defense-in-depth HTTP security headers (COOP allows Google Sign-In popups over HTTPS)
-        app.Use(async (context, next) =>
-        {
-            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-            context.Response.Headers["X-Frame-Options"] = "DENY";
-            context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            context.Response.Headers["Permissions-Policy"] = "geolocation=(self), microphone=(), camera=()";
-            context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
-            await next();
-        });
-
-        if (!app.Environment.IsDevelopment())
-        {
-            app.UseHsts();
-        }
-
+        app.UseSecurityHeaders();
         app.UseCors();
-
-        var hasSpaFrontend = !string.IsNullOrEmpty(app.Environment.WebRootPath) &&
-            File.Exists(Path.Combine(app.Environment.WebRootPath, "index.html"));
-
-        if (hasSpaFrontend)
-        {
-            app.UseDefaultFiles();
-            app.UseStaticFiles();
-        }
-
-        app.Use(async (context, next) =>
-        {
-            var feature = context.Features.Get<IHttpResponseBodyFeature>();
-            if (feature != null)
-            {
-                var needsWrap = false;
-                try
-                {
-                    _ = feature.Writer.UnflushedBytes;
-                }
-                catch (Exception)
-                {
-                    needsWrap = true;
-                }
-
-                if (needsWrap)
-                {
-                    context.Features.Set<IHttpResponseBodyFeature>(new CompatibilityResponseBodyFeature(feature));
-                }
-            }
-
-            await next();
-        });
-
-        // After the response-body compatibility shim, so 429 bodies are written through the wrapped writer.
+        app.UseSpaFrontendIfPresent();
         app.UseRateLimiter();
-
-        if (app.Environment.IsDevelopment())
-        {
-            app.UseSwagger();
-            app.UseSwaggerUI(options =>
-            {
-                options.SwaggerEndpoint("/swagger/v2/swagger.json", "TutorMatch API v2 (Current)");
-                options.SwaggerEndpoint("/swagger/v1/swagger.json", "TutorMatch API v1");
-            });
-        }
-
+        app.UseSwaggerInDevelopment();
         app.UseAuthentication();
         app.UseAuthorization();
 
-        if (!hasSpaFrontend)
-        {
-            app.MapGet("/", () => "TutorMatch API is running.").ExcludeFromDescription();
-        }
-
-        app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
-            .AllowAnonymous()
-            .ExcludeFromDescription();
-
-        app.MapGet("/health/ready", async (TutorMatchDbContext dbContext, CancellationToken cancellationToken) =>
-            {
-                var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
-                if (!canConnect)
-                {
-                    return Results.Problem(
-                        title: "Database unavailable",
-                        statusCode: StatusCodes.Status503ServiceUnavailable);
-                }
-
-                return Results.Ok(new
-                {
-                    status = "ready",
-                    provider = dbContext.Database.ProviderName
-                });
-            })
-            .AllowAnonymous()
-            .ExcludeFromDescription();
-
-        app.MapGet("/health/ai", async (OllamaHealthService aiHealth, CancellationToken cancellationToken) =>
-            {
-                var status = await aiHealth.CheckAsync(cancellationToken);
-                return Results.Ok(status);
-            })
-            .AllowAnonymous()
-            .ExcludeFromDescription();
-
-        app.MapAuthEndpoints();
-        app.MapTutorEndpoints();
-        app.MapSessionEndpoints();
-        app.MapDiscoveryEndpoints();
-        app.MapSubjectsEndpoints();
-        app.MapStudentsEndpoints();
-        app.MapTutorChatEndpoints();
-
-        if (hasSpaFrontend)
-        {
-            app.Map("/api/{**slug}", () => Results.NotFound()).ExcludeFromDescription();
-            app.MapFallbackToFile("index.html");
-        }
-
-        // Initialize database schema on startup using EF Core migrations on both SQLite and Azure SQL
-        using (var scope = app.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider.GetRequiredService<TutorMatchDbContext>();
-            var startupLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-            DatabaseInitializer.Initialize(dbContext, startupLogger);
-
-            // Optional idempotent demo data seeding for fresh cloud deployments (disabled by default)
-            if (app.Configuration.GetValue<bool>("DemoSeed:Enabled"))
-            {
-                var demoPassword = app.Configuration["DemoSeed:Password"];
-                if (!string.IsNullOrWhiteSpace(demoPassword) && demoPassword.Length >= 8)
-                {
-                    var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-                    DemoDataSeeder.SeedIfEmpty(dbContext, passwordHasher, demoPassword);
-                }
-            }
-        }
-
-        // Register in-process subscriber for AI embedding generation
-        // Unsubscribe on shutdown so stopped hosts (e.g. test servers) stop receiving notifications.
-        // Missing embeddings on startup are backfilled sequentially with retries by EmbeddingBackfillBackgroundService.
-        var embeddingSubscription = TutorSavedNotificationHandler.RegisterSubscriber(
-            app.Services.GetRequiredService<IServiceScopeFactory>());
-        app.Lifetime.ApplicationStopping.Register(embeddingSubscription.Dispose);
+        app.MapApiEndpoints();
+        app.InitializeDatabase();
+        app.RegisterAiSubscribers();
 
         app.Run();
-
     }
-}
-
-[ExcludeFromCodeCoverage]
-internal sealed class CompatibilityResponseBodyFeature : IHttpResponseBodyFeature
-{
-    private readonly IHttpResponseBodyFeature _inner;
-    private readonly CompatibilityPipeWriter _writer;
-
-    public CompatibilityResponseBodyFeature(IHttpResponseBodyFeature inner)
-    {
-        _inner = inner;
-        _writer = new CompatibilityPipeWriter(inner.Writer);
-    }
-
-    public Stream Stream => _inner.Stream;
-    public PipeWriter Writer => _writer;
-
-    public Task CompleteAsync() => _inner.CompleteAsync();
-    public void DisableBuffering() => _inner.DisableBuffering();
-    public Task SendFileAsync(String path, Int64 offset, Int64? count, CancellationToken cancellationToken = default) =>
-        _inner.SendFileAsync(path, offset, count, cancellationToken);
-    public Task StartAsync(CancellationToken cancellationToken = default) => _inner.StartAsync(cancellationToken);
-}
-
-[ExcludeFromCodeCoverage]
-internal sealed class CompatibilityPipeWriter : PipeWriter
-{
-    private readonly PipeWriter _inner;
-
-    public CompatibilityPipeWriter(PipeWriter inner)
-    {
-        _inner = inner;
-    }
-
-    public override bool CanGetUnflushedBytes => true;
-
-    public override Int64 UnflushedBytes
-    {
-        get
-        {
-            try
-            {
-                return _inner.UnflushedBytes;
-            }
-            catch (Exception)
-            {
-                return 0;
-            }
-        }
-    }
-
-    public override void Advance(Int32 bytes) => _inner.Advance(bytes);
-    public override void CancelPendingFlush() => _inner.CancelPendingFlush();
-    public override void Complete(Exception? exception = null) => _inner.Complete(exception);
-    public override ValueTask<FlushResult> FlushAsync(CancellationToken cancellationToken = default) =>
-        _inner.FlushAsync(cancellationToken);
-    public override Memory<Byte> GetMemory(Int32 sizeHint = 0) => _inner.GetMemory(sizeHint);
-    public override Span<Byte> GetSpan(Int32 sizeHint = 0) => _inner.GetSpan(sizeHint);
 }

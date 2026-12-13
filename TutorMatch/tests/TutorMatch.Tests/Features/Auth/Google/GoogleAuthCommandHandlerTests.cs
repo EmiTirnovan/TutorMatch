@@ -4,6 +4,7 @@ using TutorMatch.Api.Common.Results;
 using TutorMatch.Api.Domain.Users;
 using TutorMatch.Api.Features.Auth.Google;
 using TutorMatch.Api.Infrastructure.Security;
+using TutorMatch.Api.Infrastructure.Tutors;
 using TutorMatch.Tests.Common.Fakes;
 using Xunit;
 
@@ -134,5 +135,98 @@ public class GoogleAuthCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Validation);
         result.Error.Code.Should().Be("Auth.InvalidGoogleToken");
+    }
+
+    [Fact]
+    public async Task Given_ValidGoogleTokenWithTutorRole_When_UserDoesNotExist_Then_CreatesUserAndTutorProfile()
+    {
+        var tutorRepository = new InMemoryTutorRepository();
+        var handler = new GoogleAuthCommandHandler(
+            _userRepository,
+            _studentRepository,
+            _googleAuthService,
+            _jwtTokenGenerator,
+            tutorRepository);
+        _googleAuthService.Validator = _ => new GoogleUserInfo("google-tutor-1", "new.tutor@tutormatch.ro", "Google Tutor");
+
+        var result = await handler.HandleAsync(new GoogleAuthCommand("valid-token", "Tutor"));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Role.Should().Be("Tutor");
+        var tutor = tutorRepository.GetById(result.Value.UserId);
+        tutor.Should().NotBeNull();
+        tutor!.Name.Should().Be("Google Tutor");
+        tutor.Email.Should().Be("new.tutor@tutormatch.ro");
+    }
+
+    [Fact]
+    public async Task Given_ExistingTutorUserWithoutProfile_When_AuthenticatingWithGoogle_Then_ProvisionsTutorProfile()
+    {
+        var tutorRepository = new InMemoryTutorRepository();
+        var handler = new GoogleAuthCommandHandler(
+            _userRepository,
+            _studentRepository,
+            _googleAuthService,
+            _jwtTokenGenerator,
+            tutorRepository);
+        var existingTutorUser = new User(
+            Guid.NewGuid(),
+            "existing.tutor@tutormatch.ro",
+            null,
+            "Existing Tutor",
+            "Tutor",
+            "google-tutor-existing");
+        _userRepository.Add(existingTutorUser);
+        _googleAuthService.Validator = _ => new GoogleUserInfo("google-tutor-existing", "existing.tutor@tutormatch.ro", "Existing Tutor");
+
+        var result = await handler.HandleAsync(new GoogleAuthCommand("valid-token"));
+
+        result.IsSuccess.Should().BeTrue();
+        tutorRepository.GetById(existingTutorUser.Id).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Given_UnverifiedGoogleEmail_When_Handling_Then_ReturnsUnverifiedEmailError()
+    {
+        _googleAuthService.Validator = _ => new GoogleUserInfo("google-unverified", "unverified@tutormatch.ro", "Unverified", EmailVerified: false);
+
+        var result = await _handler.HandleAsync(new GoogleAuthCommand("valid-token", "Student"));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Code.Should().Be("Auth.UnverifiedEmail");
+    }
+
+    [Fact]
+    public async Task Given_InvalidGoogleEmail_When_Handling_Then_ReturnsInvalidTokenError()
+    {
+        _googleAuthService.Validator = _ => new GoogleUserInfo("google-bad-email", "not-an-email", "Bad Email");
+
+        var result = await _handler.HandleAsync(new GoogleAuthCommand("valid-token", "Student"));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Code.Should().Be("Auth.InvalidGoogleToken");
+    }
+
+    [Fact]
+    public async Task Given_DisallowedRole_When_CreatingNewGoogleUser_Then_ReturnsInvalidRoleError()
+    {
+        _googleAuthService.Validator = _ => new GoogleUserInfo("google-admin", "admin@tutormatch.ro", "Admin Attempt");
+
+        var result = await _handler.HandleAsync(new GoogleAuthCommand("valid-token", "Admin"));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error!.Code.Should().Be("Auth.InvalidRole");
+        _userRepository.GetByGoogleId("google-admin").Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Given_BlankNameInGooglePayload_When_CreatingUser_Then_FallsBackToEmailPrefix()
+    {
+        _googleAuthService.Validator = _ => new GoogleUserInfo("google-noname", "ana.pop@tutormatch.ro", "   ");
+
+        var result = await _handler.HandleAsync(new GoogleAuthCommand("valid-token", "Student"));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.FullName.Should().Be("ana.pop");
     }
 }
