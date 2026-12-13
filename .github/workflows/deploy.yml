@@ -65,11 +65,15 @@ jobs:
 
       - name: Deploy new revision to Azure Container Apps
         env:
-          IMAGE_NAME: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          ALL_TAGS: ${{ steps.meta.outputs.tags }}
           AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-tutormatch' }}
           AZURE_CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME || 'tutormatch-app' }}
         run: |
-          echo "Deploying image: $IMAGE_NAME"
+          IMAGE_NAME=$(printf '%s\n' "$ALL_TAGS" | grep ':sha-' | head -n 1)
+          if [ -z "$IMAGE_NAME" ]; then
+            IMAGE_NAME=$(printf '%s\n' "$ALL_TAGS" | head -n 1)
+          fi
+          echo "Deploying immutable image: $IMAGE_NAME"
           az containerapp update \
             --name "$AZURE_CONTAINER_APP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \

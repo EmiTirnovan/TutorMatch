@@ -11,6 +11,9 @@ public class OllamaOptions
     public string BaseUrl { get; set; } = "http://localhost:11434";
     public string Model { get; set; } = "bge-m3";
 
+    // Optional Bearer API key used when Ollama runs behind a cloud auth proxy (e.g. Azure Container Apps Express).
+    public string? ApiKey { get; set; }
+
     // HTTP timeout for any embedding call; kept generous so tutor indexing survives a model cold start.
     public int TimeoutSeconds { get; set; } = 5;
 

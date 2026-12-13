@@ -10,6 +10,13 @@ public class GoogleMeetOptions
     public string? RefreshToken { get; set; }
     public string CalendarId { get; set; } = "primary";
 
+    /// <summary>
+    /// When true, falls back to Jitsi if Google Meet OAuth / API fails (for example,
+    /// when a Testing-mode Google OAuth refresh token expires after 7 days) instead of
+    /// failing online bookings with HTTP 500.
+    /// </summary>
+    public bool FallbackToJitsiOnFailure { get; set; } = true;
+
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(ClientId) &&
         !string.IsNullOrWhiteSpace(ClientSecret) &&

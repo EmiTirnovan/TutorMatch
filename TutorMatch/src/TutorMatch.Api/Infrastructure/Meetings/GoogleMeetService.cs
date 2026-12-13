@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TutorMatch.Api.Domain.Sessions;
 using TutorMatch.Api.Domain.Students;
@@ -18,25 +19,29 @@ public class GoogleMeetService : IMeetingService
 {
     public const string HttpClientName = "GoogleMeet";
     private const string TokenUrl = "https://oauth2.googleapis.com/token";
+    private const int MaxLoggedErrorLength = 500;
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly GoogleMeetOptions _options;
     private readonly ISessionRepository _sessionRepository;
     private readonly ITutorRepository _tutorRepository;
     private readonly IStudentRepository _studentRepository;
+    private readonly ILogger<GoogleMeetService>? _logger;
 
     public GoogleMeetService(
         IHttpClientFactory httpClientFactory,
         IOptions<GoogleMeetOptions> options,
         ISessionRepository sessionRepository,
         ITutorRepository tutorRepository,
-        IStudentRepository studentRepository)
+        IStudentRepository studentRepository,
+        ILogger<GoogleMeetService>? logger = null)
     {
         _httpClientFactory = httpClientFactory;
         _options = options.Value;
         _sessionRepository = sessionRepository;
         _tutorRepository = tutorRepository;
         _studentRepository = studentRepository;
+        _logger = logger;
     }
 
     public async Task<string> GenerateMeetingLinkAsync(Guid sessionId, string topic, DateTime start, DateTime end)
@@ -46,7 +51,8 @@ public class GoogleMeetService : IMeetingService
 
         var space = await PostJsonAsync(client, accessToken,
             "https://meet.googleapis.com/v2/spaces",
-            new { config = new { accessType = "OPEN" } });
+            new { config = new { accessType = "OPEN" } },
+            "Meet space creation");
         var meetingUri = space.TryGetProperty("meetingUri", out var uri) && !string.IsNullOrWhiteSpace(uri.GetString())
             ? uri.GetString()!
             : throw new InvalidOperationException("Google Meet did not return a meeting link for the created space.");
@@ -62,18 +68,19 @@ public class GoogleMeetService : IMeetingService
                 start = new { dateTime = start.ToUniversalTime().ToString("o") },
                 end = new { dateTime = end.ToUniversalTime().ToString("o") },
                 attendees = GetAttendeeEmails(sessionId).Select(email => new { email }).ToArray()
-            });
+            },
+            "Calendar event creation");
 
         return meetingUri;
     }
 
-    private static async Task<JsonElement> PostJsonAsync(HttpClient client, string accessToken, string url, object body)
+    private async Task<JsonElement> PostJsonAsync(HttpClient client, string accessToken, string url, object body, string stepName)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         using var response = await client.SendAsync(request);
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessWithLoggingAsync(response, stepName);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
@@ -102,11 +109,32 @@ public class GoogleMeetService : IMeetingService
             ["refresh_token"] = _options.RefreshToken!,
             ["grant_type"] = "refresh_token"
         }));
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessWithLoggingAsync(response, "OAuth token refresh");
 
         var token = await response.Content.ReadFromJsonAsync<JsonElement>();
         return token.TryGetProperty("access_token", out var accessToken) && !string.IsNullOrWhiteSpace(accessToken.GetString())
             ? accessToken.GetString()!
             : throw new InvalidOperationException("Google OAuth did not return an access token.");
+    }
+
+    private async Task EnsureSuccessWithLoggingAsync(HttpResponseMessage response, string stepName)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var rawBody = await response.Content.ReadAsStringAsync();
+        var snippet = rawBody.Length > MaxLoggedErrorLength
+            ? rawBody[..MaxLoggedErrorLength]
+            : rawBody;
+
+        _logger?.LogWarning(
+            "Google Meet step '{StepName}' failed with HTTP {StatusCode}: {ErrorBody}",
+            stepName,
+            (int)response.StatusCode,
+            snippet);
+
+        response.EnsureSuccessStatusCode();
     }
 }

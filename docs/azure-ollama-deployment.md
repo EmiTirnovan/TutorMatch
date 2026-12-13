@@ -1,79 +1,52 @@
 # Azure Container Apps — Deploy AI Ollama (`bge-m3` & `qwen3:4b-instruct`)
 
-Acest ghid descrie arhitectura, deployment-ul, operarea și controlul costurilor pentru rularea modelelor AI **Ollama** (`bge-m3` pentru căutare semantică și `qwen3:4b-instruct` pentru asistentul de chat) pe **Azure Container Apps** (Issue #79).
+Acest ghid descrie arhitectura, securizarea, deployment-ul și controlul costurilor pentru rularea modelelor AI **Ollama** (`bge-m3` pentru căutare semantică și `qwen3:4b-instruct` pentru asistentul de chat) pe **Azure Container Apps** (Issue #79).
 
 ---
 
-## 1. Arhitectură Cloud
+## 1. Arhitectură Cloud (Compatibilă cu Azure Container Apps Express — `austriaeast`)
 
 ```mermaid
 flowchart LR
-    User["Browser (Student / Tutor)"] -->|"HTTPS (443)"| App["tutormatch-app\n(.NET 11 + Angular SPA)\nExternal Ingress"]
+    User["Browser (Student / Tutor)"] -->|"HTTPS (443)"| App["tutormatch-app\n(.NET 11 + Angular SPA)"]
     App -->|"TDS TLS (1433)"| Sql[("Azure SQL\n(EF Core Migrations)")]
-    App -->|"Internal HTTP (80 -> 11434)\n/api/embed & /v1/chat/completions"| Ollama["tutormatch-ollama\n(Ollama: bge-m3 + qwen3:4b-instruct)\nInternal Ingress ONLY"]
-    Ollama -->|"SMB Mount\n/root/.ollama"| Files[("Azure Files Share\nollama-models (30 GiB)")]
+    App -->|"HTTPS + Bearer Secret\n/api/embed"| Embed["tutormatch-ollama-embed\n(nginx Auth Proxy -> Ollama bge-m3)\n4 vCPU / 8 GiB RAM"]
+    App -->|"HTTPS + Bearer Secret\n/v1/chat/completions"| Chat["tutormatch-ollama\n(nginx Auth Proxy -> Ollama qwen3:4b-instruct)\n4 vCPU / 8 GiB RAM"]
 ```
 
 ### Decizii cheie de Cloud Engineering
-- **Securitate rețea:** `tutormatch-ollama` folosește **`ingress: internal`** (neexpus pe internet); doar containerele din același Azure Container Apps Environment (`tutormatch-app`) îl pot apela.
-- **Persistență modele:** Azure Files Share (`ollama-models`) montat la `/root/.ollama` păstrează cele ~4 GB de weights (`bge-m3` ~1.2 GB + `qwen3:4b-instruct` ~2.6 GB) între restart-uri și revizii noi fără re-download.
-- **Zero thrashing în RAM:** `OLLAMA_MAX_LOADED_MODELS=2` + `OLLAMA_KEEP_ALIVE=30m` + `8.0Gi` RAM permit păstrarea simultană în memorie a ambelor modele (chat-ul apelează tool-ul `search_tutors` care folosește `bge-m3` în mijlocul unei conversații `qwen3`).
-- **Backfill rezilient de embeddings:** `EmbeddingBackfillBackgroundService` populează secvențial vectorii pentru tutorii existenți cu retry + backoff la pornirea din cloud, evitând suprasolicitarea CPU la cold-start.
+- **Separare pe două containere dedicate (`tutormatch-ollama` + `tutormatch-ollama-embed`):** pe Azure Container Apps în `austriaeast` (Express Environment), fiecare container de `4.0 CPU / 8.0Gi RAM` dispune de `8 GiB` disc efemer (~3.2 GB liberi după imaginea de bază). Separarea pe două containere oferă headroom confortabil (`bge-m3` = 1.2 GB, `qwen3:4b-instruct` = 2.5 GB) și izolare completă: chat-ul AI nu blochează niciodată căutarea semantică.
+- **Securizare cu Bearer API Key (`nginx-light` auth guard):** `infra/ollama/Dockerfile` include un proxy `nginx` care leagă Ollama strict pe `127.0.0.1:11435` și respinge cu **`401 Unauthorized`** orice apel fără antetul `Authorization: Bearer <ollama-api-key>`. Cheia random pe 256 de biți este stocată exclusiv ca **Azure Container Apps Secret** (`ollama-api-key`) și transmisă prin HTTPS către `tutormatch-app`.
+- **Descărcare ultra-rapidă + backfill rezilient:** în datacenter-ul Azure, modelele se descarcă la ~350–415 MB/s (6s pentru `bge-m3`, 13s pentru `qwen3:4b-instruct`), iar `EmbeddingBackfillBackgroundService` populează secvențial cu retry vectorii din baza de date.
 
 ---
 
-## 2. Provisioning inițial (o singură dată)
+## 2. Deployment în 1 comandă (Azure Cloud Shell)
 
-### Pasul 1 — Asigură-te că imaginea `tutormatch-ollama` e publică în GHCR
-După merge-ul PR-ului pe `main`, workflow-ul `.github/workflows/deploy-ollama.yml` construiește și publică automat:
-```text
-ghcr.io/emitirnovan/tutormatch-ollama:latest
-```
-Verifică în **GitHub → Profile/Repo → Packages → `tutormatch-ollama` → Package settings → Change visibility → Public** (la fel ca imaginea `tutormatch`), ca Azure Container Apps să o poată descărca fără credențiale suplimentare.
+După merge-ul pe `main` (care publică automat `ghcr.io/emitirnovan/tutormatch-ollama:latest` și imaginea nouă `tutormatch:sha-...`):
 
-### Pasul 2 — Rulează scriptul de provisioning (Azure Cloud Shell sau PowerShell)
-
-**Varianta A — Azure Cloud Shell (Bash, cel mai simplu — nu necesită instalare locală):**
 ```bash
-git clone https://github.com/EmiTirnovan/TutorMatch.git && cd TutorMatch
-chmod +x infra/azure/deploy-ollama.sh
-./infra/azure/deploy-ollama.sh
+cd ~/TutorMatch && git pull && chmod +x infra/azure/deploy-ollama.sh && ./infra/azure/deploy-ollama.sh
 ```
 
-**Varianta B — Windows PowerShell (cu Azure CLI instalat și `az login` făcut):**
-```powershell
-.\infra\azure\deploy-ollama.ps1
-```
-
-Scriptul face automat și idempotent:
-1. Descoperă regiunea (`austriaeast`) și ACA Environment-ul din `tutormatch-app`.
-2. Creează un Azure Storage Account (`sttutormatchai...`) + File Share `ollama-models` (30 GiB).
-3. Montează File Share-ul în ACA Environment (`ollama-storage`).
-4. Creează Container App-ul intern `tutormatch-ollama` (`4.0 CPU`, `8.0Gi RAM`, probes pe `/`, mount la `/root/.ollama`).
-5. Configurează variabilele de mediu pe `tutormatch-app`:
-   - `Ollama__BaseUrl=http://<fqdn-intern-ollama>`
-   - `Ollama__Model=bge-m3`
-   - `Ollama__TimeoutSeconds=60`
-   - `Ollama__QueryTimeoutMilliseconds=8000`
-   - `Ollama__BackfillMissingEmbeddingsOnStartup=true`
-   - `TutorChat__BaseUrl=http://<fqdn-intern-ollama>/v1`
-   - `TutorChat__Model=qwen3:4b-instruct`
-   - `TutorChat__TimeoutSeconds=120`
+Scriptul face automat:
+1. Generează o cheie random `ollama-api-key` (64 caractere hex) și o stochează ca **Secret** pe containere.
+2. Creează/actualizează **`tutormatch-ollama`** (`qwen3:4b-instruct`) și **`tutormatch-ollama-embed`** (`bge-m3`).
+3. Conectează **`tutormatch-app`** prin HTTPS + `secretref:ollama-api-key` la ambele containere.
 
 ---
 
-## 3. Verificare end-to-end după deploy
+## 3. Verificare end-to-end
 
-1. **Urmărește prima descărcare a modelelor** (~2–5 minute o singură dată, apoi sunt salvate în Azure Files):
+1. **Verifică securitatea (trebuie să primești `HTTP/2 401`):**
    ```bash
-   az containerapp logs show --name tutormatch-ollama --resource-group rg-tutormatch --follow
+   curl -i https://<fqdn-tutormatch-ollama-embed>/api/tags | head -n 1
    ```
-   Vei vedea: `Model preload pass complete.`
-2. **Verifică endpoint-ul de diagnostic AI** în browser:
+2. **Verifică starea ambelor modele + embeddings în browser:**
    ```text
    https://<fqdn-tutormatch-app>/health/ai
    ```
-   Răspuns așteptat când totul este gata:
+   Răspuns așteptat:
    ```json
    {
      "status": "ready",
@@ -84,35 +57,16 @@ Scriptul face automat și idempotent:
    }
    ```
 3. **Testează live pe site:**
-   - În bara de căutare de pe site, caută *„am nevoie de ajutor cu pointerii și arborii binari”* → trebuie să apară badge-ul **Semantic AI** (`mode: "semantic"`), fără fallback.
-   - Deschide widget-ul de **AI Chat** și întreabă *„Vreau un tutore bun pentru C# sau SQL sub 90 lei”* → trebuie să răspundă în română cu carduri reale de tutori.
+   - Căutare semantică: *„am nevoie de ajutor cu pointerii și arborii binari”* → **`mode: semantic`**.
+   - AI Chat widget: *„Caut un tutore bun pentru C# sau SQL sub 90 lei”* → răspuns în română cu carduri de tutori.
 
 ---
 
-## 4. Controlul costurilor (Azure for Students) & Opțiunea GPU
+## 4. Controlul costurilor (Azure for Students)
 
-### Control costuri pe Consumption CPU (`4 vCPU / 8 GiB`)
-- **În afara prezentărilor / demo-ului (cost aproape $0 când nu e folosit):** setează `minReplicas = 0` (scale-to-zero; modelele rămân pe Azure Files și costă ~\$0.20/lună):
+- **Oprire / scale-to-zero când nu prezinți (~$0/oră):**
   ```bash
   az containerapp update --name tutormatch-ollama --resource-group rg-tutormatch --min-replicas 0 --max-replicas 1
+  az containerapp update --name tutormatch-ollama-embed --resource-group rg-tutormatch --min-replicas 0 --max-replicas 1
   ```
-- **Cu 5 minute înainte de prezentare / evaluare (răspuns instant fără cold-start):** setează `minReplicas = 1`:
-  ```bash
-  az containerapp update --name tutormatch-ollama --resource-group rg-tutormatch --min-replicas 1 --max-replicas 1
-  ```
-
-### Opțiune GPU (dacă subscripția are cotă de GPU Workload Profile)
-Dacă ai activat un profil GPU în Azure Container Apps Environment (ex. `Consumption-GPU-NC8as-T4`), poți rula direct:
-```bash
-WORKLOAD_PROFILE=Consumption-GPU-NC8as-T4 OLLAMA_CPU=4.0 OLLAMA_MEMORY=16.0Gi ./infra/azure/deploy-ollama.sh
-```
-*(Atenție: profilul GPU consumă rapid creditul Azure for Students dacă `minReplicas=1` — folosește `minReplicas=0` în afara prezentărilor!)*
-
----
-
-## 5. Rulare locală cu Docker Compose (oglindă a topologiei Azure)
-
-```bash
-docker compose -f docker-compose.ai.yml up --build
-```
-Aplicația pornește pe `http://localhost:8080`, conectată la containerul `tutormatch-ollama` din rețeaua internă Docker.
+- **Pornire caldă cu 2 minute înainte de demo/prezentare:** rulează comanda de mai sus cu `--min-replicas 1`.
