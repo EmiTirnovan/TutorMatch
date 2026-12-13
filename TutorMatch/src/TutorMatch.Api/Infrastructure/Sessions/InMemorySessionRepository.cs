@@ -36,6 +36,19 @@ public class InMemorySessionRepository : ISessionRepository
         return _sessions.Values.ToList().AsReadOnly();
     }
 
+    public IReadOnlyList<Session> GetByUserId(Guid userId)
+    {
+        if (userId == Guid.Empty)
+        {
+            return Array.Empty<Session>();
+        }
+
+        return _sessions.Values
+            .Where(s => s.StudentId == userId || s.TutorId == userId)
+            .ToList()
+            .AsReadOnly();
+    }
+
     public void Update(Session session)
     {
         ArgumentNullException.ThrowIfNull(session);

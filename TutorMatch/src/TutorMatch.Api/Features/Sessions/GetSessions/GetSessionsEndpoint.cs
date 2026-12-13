@@ -26,18 +26,14 @@ public static class GetSessionsEndpoint
         IQueryHandler<GetSessionsQuery, Result<List<GetSessionsResponse>>> handler,
         CancellationToken cancellationToken)
     {
-        var query = new GetSessionsQuery();
-        var result = await handler.HandleAsync(query, cancellationToken);
-
-        if (result.IsSuccess && result.Value is not null)
+        var userId = principal.GetUserId();
+        if (!userId.HasValue)
         {
-            var userId = principal.GetUserId();
-            var filtered = userId.HasValue
-                ? result.Value.Where(s => s.StudentId == userId.Value || s.TutorId == userId.Value).ToList()
-                : new List<GetSessionsResponse>();
-
-            return TypedResults.Ok(filtered);
+            return TypedResults.Ok(new List<GetSessionsResponse>());
         }
+
+        var query = new GetSessionsQuery(userId.Value);
+        var result = await handler.HandleAsync(query, cancellationToken);
 
         return result.ToHttpResult();
     }

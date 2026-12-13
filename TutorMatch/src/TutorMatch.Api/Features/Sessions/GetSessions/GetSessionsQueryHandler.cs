@@ -15,7 +15,12 @@ public class GetSessionsQueryHandler : IQueryHandler<GetSessionsQuery, Result<Li
 
     public Task<Result<List<GetSessionsResponse>>> HandleAsync(GetSessionsQuery query, CancellationToken cancellationToken = default)
     {
-        var sessions = _repository.GetAll()
+        if (query.UserId == Guid.Empty)
+        {
+            return Task.FromResult(Result<List<GetSessionsResponse>>.Success(new List<GetSessionsResponse>()));
+        }
+
+        var sessions = _repository.GetByUserId(query.UserId)
             .Select(session => new GetSessionsResponse(
                 session.Id,
                 session.TutorId,

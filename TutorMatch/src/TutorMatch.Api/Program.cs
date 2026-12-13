@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using TutorMatch.Api.Features;
 using TutorMatch.Api.Features.Chat;
@@ -15,6 +16,16 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         builder.Services
+            .AddProblemDetails(options =>
+            {
+                options.CustomizeProblemDetails = context =>
+                {
+                    context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
+                    context.ProblemDetails.Extensions["traceId"] =
+                        Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+                };
+            })
+            .AddExceptionHandler<GlobalExceptionHandler>()
             .AddSwaggerConfiguration()
             .AddCorsPolicy(builder.Configuration)
             .AddJwtAuthentication(builder.Configuration, builder.Environment)
@@ -28,6 +39,7 @@ public class Program
         var app = builder.Build();
 
         app.UseForwardedHeaders(AzureRuntimeConfiguration.CreateForwardedHeadersOptions());
+        app.UseExceptionHandler();
         app.UseSecurityHeaders();
         app.UseCors();
         app.UseSpaFrontendIfPresent();

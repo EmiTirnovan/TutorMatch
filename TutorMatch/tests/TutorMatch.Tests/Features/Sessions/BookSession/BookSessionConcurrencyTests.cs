@@ -31,6 +31,9 @@ public class BookSessionConcurrencyTests
         public IReadOnlyList<Session> GetAll() =>
             _sessions.Values.ToList().AsReadOnly();
 
+        public IReadOnlyList<Session> GetByUserId(Guid userId) =>
+            _sessions.Values.Where(s => s.StudentId == userId || s.TutorId == userId).ToList().AsReadOnly();
+
         public void Update(Session session) =>
             _sessions[session.Id] = session;
 

@@ -118,6 +118,28 @@ public class InMemorySessionRepositoryTests
     }
 
     [Fact]
+    public void GetByUserId_ShouldReturnOnlySessionsWhereUserIsStudentOrTutor()
+    {
+        var userId = Guid.NewGuid();
+        var otherId1 = Guid.NewGuid();
+        var otherId2 = Guid.NewGuid();
+
+        var asStudent = CreateSampleSession(tutorId: otherId1, studentId: userId);
+        var asTutor = CreateSampleSession(tutorId: userId, studentId: otherId2);
+        var unrelated = CreateSampleSession(tutorId: otherId1, studentId: otherId2);
+
+        _repository.Add(asStudent);
+        _repository.Add(asTutor);
+        _repository.Add(unrelated);
+
+        var results = _repository.GetByUserId(userId);
+
+        results.Should().HaveCount(2);
+        results.Select(s => s.Id).Should().BeEquivalentTo(new[] { asStudent.Id, asTutor.Id });
+        _repository.GetByUserId(Guid.Empty).Should().BeEmpty();
+    }
+
+    [Fact]
     public void Update_ExistingSession_ShouldUpdateSessionSuccessfully()
     {
         // Arrange

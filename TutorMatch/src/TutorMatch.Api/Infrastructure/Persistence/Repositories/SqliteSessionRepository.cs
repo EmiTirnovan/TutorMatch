@@ -42,6 +42,20 @@ public class SqliteSessionRepository : ISessionRepository
         return _context.Sessions.ToList().AsReadOnly();
     }
 
+    public IReadOnlyList<Session> GetByUserId(Guid userId)
+    {
+        if (userId == Guid.Empty)
+        {
+            return Array.Empty<Session>();
+        }
+
+        return _context.Sessions
+            .AsNoTracking()
+            .Where(s => s.StudentId == userId || s.TutorId == userId)
+            .ToList()
+            .AsReadOnly();
+    }
+
     public void Update(Session session)
     {
         ArgumentNullException.ThrowIfNull(session);
