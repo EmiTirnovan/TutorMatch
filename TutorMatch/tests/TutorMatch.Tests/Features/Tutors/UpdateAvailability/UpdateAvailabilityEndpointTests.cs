@@ -18,11 +18,12 @@ public class UpdateAvailabilityEndpointTests : IDisposable
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
+    private readonly string _connectionString = $"Data Source=update-availability-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
     private readonly DbConnection _connection;
 
     public UpdateAvailabilityEndpointTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = new SqliteConnection(_connectionString);
         _connection.Open();
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -37,7 +38,7 @@ public class UpdateAvailabilityEndpointTests : IDisposable
 
                 services.AddDbContext<TutorMatchDbContext>(options =>
                 {
-                    options.UseSqlite(_connection);
+                    options.UseSqlite(_connectionString);
                 });
             });
         });
@@ -219,8 +220,8 @@ public class UpdateAvailabilityEndpointTests : IDisposable
 
     public void Dispose()
     {
-        _connection.Dispose();
-        _factory.Dispose();
         _client.Dispose();
+        _factory.Dispose();
+        _connection.Dispose();
     }
 }

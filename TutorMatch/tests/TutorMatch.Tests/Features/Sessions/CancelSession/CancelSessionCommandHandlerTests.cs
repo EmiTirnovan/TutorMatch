@@ -30,6 +30,11 @@ public class CancelSessionCommandHandlerTests
             return _sessions.AsReadOnly();
         }
 
+        public IReadOnlyList<Session> GetByUserId(Guid userId)
+        {
+            return _sessions.Where(s => s.StudentId == userId || s.TutorId == userId).ToList().AsReadOnly();
+        }
+
         public void Update(Session session)
         {
             if (ThrowArgumentExceptionOnUpdate)

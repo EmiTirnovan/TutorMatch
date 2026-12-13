@@ -124,6 +124,43 @@ public class SqliteSessionRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void GetByUserId_ShouldReturnOnlySessionsWhereUserIsStudentOrTutorWithoutTracking()
+    {
+        var otherTutorId = Guid.NewGuid();
+        var otherStudentId = Guid.NewGuid();
+        _context.Tutors.Add(new Tutor("Other Tutor", "other-tutor@test.com", "Bio", 60m, otherTutorId));
+        _context.Students.Add(new Student(otherStudentId, "Other Student", "other-student@test.com"));
+        _context.SaveChanges();
+
+        var start = DateTime.UtcNow.Date.AddDays(1).AddHours(10);
+        var userAsStudentSession = new Session(Guid.NewGuid(), otherTutorId, _studentId, start, start.AddHours(1), SessionStatus.Booked, 1);
+        var userAsTutorSession = new Session(Guid.NewGuid(), _tutorId, otherStudentId, start.AddHours(2), start.AddHours(3), SessionStatus.Booked, 1);
+        var unrelatedSession = new Session(Guid.NewGuid(), otherTutorId, otherStudentId, start.AddHours(4), start.AddHours(5), SessionStatus.Booked, 1);
+
+        _repository.Add(userAsStudentSession);
+        _repository.Add(userAsTutorSession);
+        _repository.Add(unrelatedSession);
+        _context.ChangeTracker.Clear();
+
+        var studentResults = _repository.GetByUserId(_studentId);
+        var tutorResults = _repository.GetByUserId(_tutorId);
+
+        studentResults.Should().ContainSingle().Which.Id.Should().Be(userAsStudentSession.Id);
+        tutorResults.Should().ContainSingle().Which.Id.Should().Be(userAsTutorSession.Id);
+        _context.ChangeTracker.Entries<Session>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GetByUserId_WhenEmptyGuid_ShouldReturnEmptyList()
+    {
+        _repository.Add(CreateSampleSession());
+
+        var results = _repository.GetByUserId(Guid.Empty);
+
+        results.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Update_ExistingSession_ShouldUpdateSuccessfully()
     {
         var session = CreateSampleSession();

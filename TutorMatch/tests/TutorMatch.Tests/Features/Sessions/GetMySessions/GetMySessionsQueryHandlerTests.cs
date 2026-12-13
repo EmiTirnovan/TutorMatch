@@ -29,6 +29,11 @@ public class GetMySessionsQueryHandlerTests
             return _sessions.AsReadOnly();
         }
 
+        public IReadOnlyList<Session> GetByUserId(Guid userId)
+        {
+            return _sessions.Where(s => s.StudentId == userId || s.TutorId == userId).ToList().AsReadOnly();
+        }
+
         public void Update(Session session)
         {
             var index = _sessions.FindIndex(s => s.Id == session.Id);
