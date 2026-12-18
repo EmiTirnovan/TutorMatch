@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using TutorMatch.Api.Features.Analytics;
 using TutorMatch.Api.Features.Auth;
 using TutorMatch.Api.Features.Chat;
 using TutorMatch.Api.Features.Discovery;
@@ -43,6 +44,7 @@ public static class EndpointMappingExtensions
         app.MapSubjectsEndpoints();
         app.MapStudentsEndpoints();
         app.MapTutorChatEndpoints();
+        app.MapAnalyticsEndpoints();
 
         if (hasSpaFrontend)
         {

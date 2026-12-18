@@ -5,6 +5,8 @@ using Microsoft.Extensions.Options;
 using OpenAI;
 using TutorMatch.Api.Common.Cqrs;
 using TutorMatch.Api.Common.Results;
+using TutorMatch.Api.Features.Analytics.GetStudentAnalytics;
+using TutorMatch.Api.Features.Analytics.GetTutorAnalytics;
 using TutorMatch.Api.Features.Auth;
 using TutorMatch.Api.Features.Auth.Google;
 using TutorMatch.Api.Features.Auth.Login;
@@ -110,6 +112,10 @@ public static class DependencyInjection
         // Discovery CQRS Handlers
         services.AddScoped<IQueryHandler<SearchTutorsQuery, Result<SearchTutorsResponse>>, SearchTutorsQueryHandler>();
         services.AddScoped<ICommandHandler<RateSessionCommand, Result>, RateSessionCommandHandler>();
+
+        // Analytics CQRS Handlers
+        services.AddScoped<IQueryHandler<GetStudentAnalyticsQuery, Result<StudentAnalyticsResponse>>, GetStudentAnalyticsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetTutorAnalyticsQuery, Result<TutorAnalyticsResponse>>, GetTutorAnalyticsQueryHandler>();
         
         return services;
     }
