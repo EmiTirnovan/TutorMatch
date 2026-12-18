@@ -32,6 +32,14 @@ export const routes: Routes = [
     canActivate: [authGuard, roleGuard(['tutor'])],
   },
   { path: 'sessions', component: MySessionsComponent, canActivate: [authGuard] },
+  {
+    path: 'analytics',
+    loadComponent: () =>
+      import('./features/analytics/components/analytics-page/analytics-page.component').then(
+        (m) => m.AnalyticsPageComponent,
+      ),
+    canActivate: [authGuard],
+  },
   { path: 'sessions/my', redirectTo: 'sessions' },
   { path: 'my-sessions', redirectTo: 'sessions' },
   { path: '**', redirectTo: '' },

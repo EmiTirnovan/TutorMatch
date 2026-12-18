@@ -27,6 +27,11 @@
         Discover tutors
       </a>
       <a routerLink="/sessions" routerLinkActive="active" class="nav-item"> My Sessions </a>
+      @if (isAuthenticated()) {
+        <a routerLink="/analytics" routerLinkActive="active" class="nav-item" data-testid="nav-analytics">
+          Statistics
+        </a>
+      }
       @if (isAuthenticated() && userRole() === 'tutor') {
         <a
           [routerLink]="tutorId() ? ['/tutors', tutorId()] : ['/profile']"
