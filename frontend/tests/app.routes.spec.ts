@@ -11,6 +11,8 @@ import { MySessionsComponent } from '../src/app/features/sessions/components/my-
 import { EditProfileComponent } from '../src/app/features/tutors/components/edit-profile/edit-profile.component';
 import { LandingComponent } from '../src/app/features/landing/components/landing/landing.component';
 import { landingGuard } from '../src/app/core/guards/landing.guard';
+import { authGuard } from '../src/app/core/guards/auth.guard';
+import { AnalyticsPageComponent } from '../src/app/features/analytics/components/analytics-page/analytics-page.component';
 
 describe('app routes', () => {
   const indexOfPath = (path: string): number => routes.findIndex((route) => route.path === path);
@@ -76,6 +78,13 @@ describe('app routes', () => {
 
     expect(component).toBeInstanceOf(MySessionsComponent);
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('My Sessions');
+  });
+
+  it('Given_AnalyticsPath_When_ReadingRoutes_Then_IsLazyLoadedBehindAuthGuard', async () => {
+    const route = routes.find((candidate) => candidate.path === 'analytics');
+
+    expect(route?.canActivate).toEqual([authGuard]);
+    expect(await route?.loadComponent?.()).toBe(AnalyticsPageComponent);
   });
 
   it('Given_RootPath_When_ReadingRoutes_Then_MapsToLandingComponentBehindLandingGuard', () => {

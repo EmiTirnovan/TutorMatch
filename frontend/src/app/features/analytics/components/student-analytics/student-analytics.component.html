@@ -1,0 +1,163 @@
+<section class="analytics-dashboard" data-testid="student-analytics">
+  <header class="analytics-header">
+    <div>
+      <h1>Statistics</h1>
+      <p class="text-muted">Your learning progress, sessions and the tutors you worked with.</p>
+    </div>
+    <app-period-selector [(value)]="period" />
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger analytics-error" role="alert" data-testid="analytics-error">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="reload()">Retry</button>
+    </div>
+  }
+
+  @if (isLoading() && !data()) {
+    <div class="kpi-grid" data-testid="analytics-skeleton" aria-busy="true">
+      @for (item of skeletonKpis; track item) {
+        <div class="kpi-card skeleton-block"></div>
+      }
+    </div>
+    <div class="chart-grid">
+      <div class="card skeleton-block skeleton-chart chart-wide"></div>
+      <div class="card skeleton-block skeleton-chart"></div>
+      <div class="card skeleton-block skeleton-chart"></div>
+    </div>
+  } @else if (data(); as d) {
+    @if (isEmpty()) {
+      <div class="card analytics-empty" data-testid="analytics-empty">
+        <div class="empty-icon" aria-hidden="true">📊</div>
+        @if (d.period === 'all') {
+          <h2>No sessions yet</h2>
+          <p class="text-muted">Book your first session and your progress will show up here.</p>
+        } @else {
+          <h2>No sessions in this period</h2>
+          <p class="text-muted">Try a longer period or book a new session with a tutor.</p>
+        }
+        <a routerLink="/tutors/search" class="btn btn-accent" data-testid="analytics-empty-cta">
+          Find a tutor
+        </a>
+      </div>
+    } @else {
+      <div class="analytics-body" [class.is-refreshing]="isLoading()">
+        <div class="kpi-grid" data-testid="kpi-grid">
+          <article class="kpi-card" data-testid="kpi-completed">
+            <span class="kpi-icon kpi-success" aria-hidden="true">✓</span>
+            <span class="kpi-label">Completed sessions</span>
+            <strong class="kpi-value">{{ d.kpis.completedSessions }}</strong>
+            <span class="kpi-hint">of {{ d.kpis.totalSessions }} booked</span>
+          </article>
+          <article class="kpi-card" data-testid="kpi-hours">
+            <span class="kpi-icon kpi-accent" aria-hidden="true">⏱</span>
+            <span class="kpi-label">Hours of tutoring</span>
+            <strong class="kpi-value">{{ d.kpis.totalHoursLearned | number: '1.0-1' }}</strong>
+            <span class="kpi-hint">≈ {{ d.kpis.estimatedTotalSpent | number: '1.0-0' }} RON spent</span>
+          </article>
+          <article class="kpi-card" data-testid="kpi-upcoming">
+            <span class="kpi-icon kpi-warning" aria-hidden="true">📅</span>
+            <span class="kpi-label">Upcoming sessions</span>
+            <strong class="kpi-value">{{ d.kpis.upcomingSessions }}</strong>
+            <span class="kpi-hint">
+              {{ d.kpis.cancelledSessions + d.kpis.lateCancelledSessions }} cancelled
+            </span>
+          </article>
+          <article class="kpi-card" data-testid="kpi-tutors">
+            <span class="kpi-icon kpi-accent" aria-hidden="true">👥</span>
+            <span class="kpi-label">Unique tutors</span>
+            <strong class="kpi-value">{{ d.kpis.uniqueTutorsCount }}</strong>
+            <span class="kpi-hint">
+              @if (d.kpis.averageRatingGiven !== null) {
+                avg. rating given {{ d.kpis.averageRatingGiven | number: '1.1-1' }}★
+              } @else {
+                no ratings given yet
+              }
+            </span>
+          </article>
+        </div>
+
+        <div class="chart-grid">
+          @if (sessionsChart(); as config) {
+            <app-chart-card
+              class="chart-wide"
+              title="Sessions over time"
+              [subtitle]="d.granularity === 'Week' ? 'Weekly' : 'Monthly'"
+              [config]="config"
+              testId="chart-sessions-over-time"
+            />
+          }
+          @if (statusChart(); as config) {
+            <app-chart-card title="Sessions by status" [config]="config" testId="chart-status" />
+          }
+          @if (typeChart(); as config) {
+            <app-chart-card title="Online vs in person" [config]="config" testId="chart-type" />
+          }
+        </div>
+
+        @if (d.topSubjects.length > 0) {
+          <section class="card subjects-card" data-testid="top-subjects">
+            <h3>Most studied subjects</h3>
+            <ul class="subject-chips">
+              @for (subject of d.topSubjects; track subject.subject) {
+                <li class="badge badge-primary">{{ subject.subject }} · {{ subject.count }}</li>
+              }
+            </ul>
+          </section>
+        }
+
+        <section class="partners-section" data-testid="top-tutors">
+          <app-chart-card
+            title="Tutors you worked with"
+            subtitle="Sorted by number of sessions"
+            [config]="topTutorsChart()"
+            [height]="220"
+            testId="chart-top-tutors"
+          >
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Tutor</th>
+                    <th scope="col" class="num">Sessions</th>
+                    <th scope="col" class="num">Hours</th>
+                    <th scope="col" class="num">Your rating</th>
+                    <th scope="col">Last session</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (tutor of d.topTutors; track tutor.tutorId) {
+                    <tr data-testid="top-tutor-row">
+                      <td class="partner-name">{{ tutor.tutorName }}</td>
+                      <td class="num">{{ tutor.sessionsCount }} <span class="text-muted">({{ tutor.completedCount }} done)</span></td>
+                      <td class="num">{{ tutor.totalHours | number: '1.0-1' }}</td>
+                      <td class="num">
+                        @if (tutor.averageRatingGiven !== null) {
+                          {{ tutor.averageRatingGiven | number: '1.1-1' }}★
+                        } @else {
+                          <span class="text-muted">–</span>
+                        }
+                      </td>
+                      <td>
+                        @if (tutor.lastSessionAt) {
+                          {{ tutor.lastSessionAt | date: 'mediumDate' }}
+                        } @else {
+                          <span class="text-muted">upcoming</span>
+                        }
+                      </td>
+                      <td class="row-actions">
+                        <a [routerLink]="['/tutors', tutor.tutorId]" class="btn btn-ghost btn-sm">View profile</a>
+                        <a [routerLink]="['/tutors', tutor.tutorId]" class="btn btn-secondary btn-sm">Book again</a>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </app-chart-card>
+        </section>
+      </div>
+    }
+  }
+</section>

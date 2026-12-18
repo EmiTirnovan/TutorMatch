@@ -1,0 +1,152 @@
+<section class="analytics-dashboard" data-testid="tutor-analytics">
+  <header class="analytics-header">
+    <div>
+      <h1>Statistics</h1>
+      <p class="text-muted">Sessions you taught, estimated earnings, ratings and returning students.</p>
+    </div>
+    <app-period-selector [(value)]="period" />
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger analytics-error" role="alert" data-testid="analytics-error">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="reload()">Retry</button>
+    </div>
+  }
+
+  @if (isLoading() && !data()) {
+    <div class="kpi-grid" data-testid="analytics-skeleton" aria-busy="true">
+      @for (item of skeletonKpis; track item) {
+        <div class="kpi-card skeleton-block"></div>
+      }
+    </div>
+    <div class="chart-grid">
+      <div class="card skeleton-block skeleton-chart chart-wide"></div>
+      <div class="card skeleton-block skeleton-chart"></div>
+      <div class="card skeleton-block skeleton-chart"></div>
+    </div>
+  } @else if (data(); as d) {
+    @if (isEmpty()) {
+      <div class="card analytics-empty" data-testid="analytics-empty">
+        <div class="empty-icon" aria-hidden="true">📈</div>
+        @if (d.period === 'all') {
+          <h2>No sessions taught yet</h2>
+          <p class="text-muted">Publish your available slots so students can book you.</p>
+        } @else {
+          <h2>No sessions in this period</h2>
+          <p class="text-muted">Try a longer period or open more availability slots.</p>
+        }
+        <a [routerLink]="availabilityLink()" class="btn btn-accent" data-testid="analytics-empty-cta">
+          Manage availability
+        </a>
+      </div>
+    } @else {
+      <div class="analytics-body" [class.is-refreshing]="isLoading()">
+        <div class="kpi-grid" data-testid="kpi-grid">
+          <article class="kpi-card" data-testid="kpi-completed">
+            <span class="kpi-icon kpi-success" aria-hidden="true">✓</span>
+            <span class="kpi-label">Sessions taught</span>
+            <strong class="kpi-value">{{ d.kpis.completedSessions }}</strong>
+            <span class="kpi-hint">{{ d.kpis.upcomingSessions }} upcoming</span>
+          </article>
+          <article class="kpi-card" data-testid="kpi-hours">
+            <span class="kpi-icon kpi-accent" aria-hidden="true">⏱</span>
+            <span class="kpi-label">Hours taught</span>
+            <strong class="kpi-value">{{ d.kpis.totalHoursTaught | number: '1.0-1' }}</strong>
+            <span class="kpi-hint">{{ d.kpis.uniqueStudentsCount }} unique students</span>
+          </article>
+          <article class="kpi-card" data-testid="kpi-earnings">
+            <span class="kpi-icon kpi-success" aria-hidden="true">💰</span>
+            <span class="kpi-label">Estimated earnings</span>
+            <strong class="kpi-value">{{ d.kpis.estimatedEarnings | number: '1.0-0' }} <small>RON</small></strong>
+            @if (hasDonations()) {
+              <span class="badge badge-success kpi-badge" data-testid="kpi-donations">
+                + {{ d.kpis.totalDonationsReceived | number: '1.0-0' }} RON donations
+              </span>
+            } @else {
+              <span class="kpi-hint">completed hours × hourly rate</span>
+            }
+          </article>
+          <article class="kpi-card" data-testid="kpi-completion">
+            <span class="kpi-icon kpi-warning" aria-hidden="true">%</span>
+            <span class="kpi-label">Completion rate</span>
+            <strong class="kpi-value">{{ d.kpis.completionRatePercent | number: '1.0-1' }}%</strong>
+            <span class="kpi-hint">
+              {{ d.kpis.cancelledSessions + d.kpis.lateCancelledSessions }} cancelled
+            </span>
+          </article>
+          <article class="kpi-card" data-testid="kpi-rating">
+            <span class="kpi-icon kpi-warning" aria-hidden="true">★</span>
+            <span class="kpi-label">Average rating</span>
+            <strong class="kpi-value">
+              @if (d.kpis.averageRating !== null) {
+                {{ d.kpis.averageRating | number: '1.1-1' }}
+              } @else {
+                –
+              }
+            </strong>
+            <span class="kpi-hint">{{ d.kpis.ratingsCount }} reviews</span>
+          </article>
+        </div>
+
+        <div class="chart-grid">
+          @if (earningsChart(); as config) {
+            <app-chart-card
+              class="chart-wide"
+              title="Sessions and estimated earnings"
+              [subtitle]="d.granularity === 'Week' ? 'Weekly' : 'Monthly'"
+              [config]="config"
+              testId="chart-earnings-over-time"
+            />
+          }
+          @if (typeChart(); as config) {
+            <app-chart-card title="Online vs in person" [config]="config" testId="chart-type" />
+          }
+          @if (statusChart(); as config) {
+            <app-chart-card title="Sessions by status" [config]="config" testId="chart-status" />
+          }
+          @if (ratingsChart(); as config) {
+            <app-chart-card title="Ratings received" [config]="config" testId="chart-ratings" />
+          }
+        </div>
+
+        <section class="card partners-section" data-testid="top-students">
+          <h3>Students you worked with</h3>
+          <p class="text-muted text-sm">Returning students first</p>
+          @if (d.topStudents.length === 0) {
+            <p class="text-muted">No students in this period.</p>
+          } @else {
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col" class="num">Sessions</th>
+                    <th scope="col" class="num">Hours</th>
+                    <th scope="col">Last session</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (student of d.topStudents; track student.studentId) {
+                    <tr data-testid="top-student-row">
+                      <td class="partner-name">{{ student.studentName }}</td>
+                      <td class="num">{{ student.sessionsCount }} <span class="text-muted">({{ student.completedCount }} done)</span></td>
+                      <td class="num">{{ student.totalHours | number: '1.0-1' }}</td>
+                      <td>
+                        @if (student.lastSessionAt) {
+                          {{ student.lastSessionAt | date: 'mediumDate' }}
+                        } @else {
+                          <span class="text-muted">upcoming</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    }
+  }
+</section>
