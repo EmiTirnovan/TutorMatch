@@ -35,7 +35,7 @@ jobs:
 
       - name: Generate coverage report
         if: ${{ !cancelled() }}
-        uses: danielpalme/ReportGenerator-GitHub-Action@5.6.3
+        uses: danielpalme/ReportGenerator-GitHub-Action@5.6.4
         env:
           # The tool targets older runtimes; let it run on whichever .NET is newest on the runner.
           DOTNET_ROLL_FORWARD: Major
