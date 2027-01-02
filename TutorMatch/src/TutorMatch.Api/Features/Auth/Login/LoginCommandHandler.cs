@@ -57,7 +57,13 @@ public class LoginCommandHandler : ICommandHandler<LoginCommand, Result<AuthResp
                 Error.Validation(InvalidCredentialsCode, InvalidCredentialsMessage)));
         }
 
-        if (user!.Role.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
+        // Checked only after the password is verified so that suspension status is not disclosed to anonymous callers.
+        if (user!.IsSuspended)
+        {
+            return Task.FromResult(Result<AuthResponse>.Failure(AuthErrors.AccountSuspended()));
+        }
+
+        if (user.Role.Equals("Tutor", StringComparison.OrdinalIgnoreCase))
         {
             if (_tutorRepository is not null && _tutorRepository.GetById(user.Id) is null)
             {

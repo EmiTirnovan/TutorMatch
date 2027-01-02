@@ -16,7 +16,9 @@ public class SearchTutorsQueryHandler : IQueryHandler<SearchTutorsQuery, Result<
 
     public async Task<Result<SearchTutorsResponse>> HandleAsync(SearchTutorsQuery query, CancellationToken cancellationToken = default)
     {
-        var queryable = _dbContext.Tutors.AsQueryable();
+        // Tutor and User share the same Id; suspended tutors must never be discoverable.
+        var queryable = _dbContext.Tutors
+            .Where(t => !_dbContext.Users.Any(u => u.Id == t.Id && u.IsSuspended));
 
         if (query.MinPrice.HasValue)
         {
