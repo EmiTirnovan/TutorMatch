@@ -15,6 +15,14 @@ public static class DatabaseStartupExtensions
         var startupLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         DatabaseInitializer.Initialize(dbContext, startupLogger);
 
+        // Idempotent initial administrator seeding from configuration (AdminSeed:Email|Password|FullName).
+        var adminSeedOptions = app.Configuration.GetSection(AdminSeedOptions.SectionName).Get<AdminSeedOptions>() ?? new AdminSeedOptions();
+        AdminSeeder.SeedIfConfigured(
+            adminSeedOptions,
+            scope.ServiceProvider.GetRequiredService<IUserRepository>(),
+            scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
+            startupLogger);
+
         // Optional idempotent demo data seeding for fresh cloud deployments (disabled by default)
         if (!app.Configuration.GetValue<bool>("DemoSeed:Enabled"))
         {
