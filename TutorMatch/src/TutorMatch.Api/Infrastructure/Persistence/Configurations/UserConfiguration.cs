@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TutorMatch.Api.Domain.Common;
 using TutorMatch.Api.Domain.Users;
 
 namespace TutorMatch.Api.Infrastructure.Persistence.Configurations;
@@ -40,5 +41,14 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.CreatedAt)
             .IsRequired();
+
+        builder.Property(u => u.IsSuspended)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(u => u.SuspendedReason)
+            .HasMaxLength(InputSanitizer.MaxSuspensionReasonLength);
+
+        builder.HasIndex(u => u.IsSuspended);
     }
 }

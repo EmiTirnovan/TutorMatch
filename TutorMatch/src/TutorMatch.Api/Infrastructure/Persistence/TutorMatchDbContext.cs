@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TutorMatch.Api.Domain.Reports;
 using TutorMatch.Api.Domain.Sessions;
 using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Domain.Tutors;
@@ -29,6 +30,7 @@ public class TutorMatchDbContext : DbContext
     public DbSet<TutorSubject> TutorSubjects => Set<TutorSubject>();
     public DbSet<TutorEmbedding> TutorEmbeddings => Set<TutorEmbedding>();
     public DbSet<Rating> Ratings => Set<Rating>();
+    public DbSet<TutorReport> TutorReports => Set<TutorReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TutorMatch.Api.Domain.Reports;
 using TutorMatch.Api.Domain.Sessions;
 using TutorMatch.Api.Domain.Students;
 using TutorMatch.Api.Domain.Tutors;
@@ -84,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<ISessionRepository, SqliteSessionRepository>();
         services.AddScoped<IStudentRepository, SqliteStudentRepository>();
         services.AddScoped<IRatingRepository, SqliteRatingRepository>();
+        services.AddScoped<ITutorReportRepository, SqliteTutorReportRepository>();
 
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
@@ -155,6 +157,7 @@ public static class DependencyInjection
         services.AddScoped<ISessionRepository, SqliteSessionRepository>();
         services.AddScoped<IStudentRepository, SqliteStudentRepository>();
         services.AddScoped<IRatingRepository, SqliteRatingRepository>();
+        services.AddScoped<ITutorReportRepository, SqliteTutorReportRepository>();
 
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();

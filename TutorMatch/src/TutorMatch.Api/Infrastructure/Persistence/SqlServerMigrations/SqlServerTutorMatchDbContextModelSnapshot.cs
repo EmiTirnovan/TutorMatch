@@ -17,7 +17,7 @@ partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213204025_AddSqlServerRefreshTokens";
+    public override string LastMigrationId => "20270102111242_AddSqlServerUserSuspensionAndTutorReports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,63 @@ partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("TutorMatch.Api.Domain.Reports.TutorReport", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("AdminNotes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<Guid>("ReporterUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime?>("ReviewedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<Guid?>("ReviewedByAdminId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("SessionId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<Guid>("TutorId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReviewedByAdminId");
+
+                b.HasIndex("SessionId");
+
+                b.HasIndex("Status");
+
+                b.HasIndex("TutorId");
+
+                b.HasIndex("ReporterUserId", "TutorId");
+
+                b.ToTable("TutorReports");
+            });
 
         modelBuilder.Entity("TutorMatch.Api.Domain.Sessions.Session", b =>
             {
@@ -290,6 +347,11 @@ partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
 
+                b.Property<bool>("IsSuspended")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(false);
+
                 b.Property<string>("PasswordHash")
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
@@ -299,6 +361,13 @@ partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(50)
                     .HasColumnType("nvarchar(50)");
 
+                b.Property<DateTime?>("SuspendedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SuspendedReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
                 b.HasKey("Id");
 
                 b.HasIndex("Email")
@@ -306,7 +375,34 @@ partial class SqlServerTutorMatchDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("GoogleId");
 
+                b.HasIndex("IsSuspended");
+
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("TutorMatch.Api.Domain.Reports.TutorReport", b =>
+            {
+                b.HasOne("TutorMatch.Api.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("ReporterUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("TutorMatch.Api.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("ReviewedByAdminId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("TutorMatch.Api.Domain.Sessions.Session", null)
+                    .WithMany()
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("TutorMatch.Api.Domain.Tutors.Tutor", null)
+                    .WithMany()
+                    .HasForeignKey("TutorId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("TutorMatch.Api.Domain.Sessions.Session", b =>
