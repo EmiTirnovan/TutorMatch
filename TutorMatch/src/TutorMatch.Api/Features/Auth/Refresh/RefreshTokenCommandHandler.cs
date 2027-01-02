@@ -50,6 +50,15 @@ public class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, R
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
 
+        // Suspension is reported before revocation: suspending an account revokes its tokens, and the client
+        // must still be able to tell a suspended account apart from an expired session.
+        var user = _userRepository.GetById(existingToken.UserId);
+        if (user is { IsSuspended: true })
+        {
+            _refreshTokenRepository.RevokeAllForUser(user.Id, now);
+            return Task.FromResult(Result<AuthResponse>.Failure(AuthErrors.AccountSuspended()));
+        }
+
         if (existingToken.IsRevoked)
         {
             // Reuse of a revoked token may indicate token theft; revoke all active tokens for this user.
@@ -64,7 +73,6 @@ public class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, R
                 Error.Unauthorized("Auth.RefreshTokenExpired", "Refresh token has expired.")));
         }
 
-        var user = _userRepository.GetById(existingToken.UserId);
         if (user is null)
         {
             _refreshTokenRepository.RevokeAllForUser(existingToken.UserId, now);

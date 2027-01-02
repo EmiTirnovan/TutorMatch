@@ -9,6 +9,10 @@ public static partial class InputSanitizer
     public const int MaxNotesLength = 1000;
     public const int MaxSubjectLength = 200;
     public const int MaxLocationNameLength = 200;
+    public const int MaxSuspensionReasonLength = 500;
+    public const int MinReportDescriptionLength = 10;
+    public const int MaxReportDescriptionLength = 1000;
+    public const int MaxAdminNotesLength = 1000;
 
     [GeneratedRegex(@"<\s*/?\s*(script|iframe|object|embed|svg|img|style|link|meta|form)\b|javascript\s*:|on\w+\s*=", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex DangerousMarkupRegex();

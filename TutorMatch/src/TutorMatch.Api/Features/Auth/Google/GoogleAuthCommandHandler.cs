@@ -54,6 +54,11 @@ public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Resul
         }
 
         var (user, isNewUser) = userResult.Value;
+        if (user.IsSuspended)
+        {
+            return Result<AuthResponse>.Failure(AuthErrors.AccountSuspended());
+        }
+
         EnsureDomainProfile(user, isNewUser);
 
         return Result<AuthResponse>.Success(CreateAuthResponse(user));
@@ -119,6 +124,12 @@ public class GoogleAuthCommandHandler : ICommandHandler<GoogleAuthCommand, Resul
         if (user is null)
         {
             return null;
+        }
+
+        // A suspended account is rejected by the caller; do not link a new Google identity to it.
+        if (user.IsSuspended)
+        {
+            return user;
         }
 
         user.SetGoogleId(googleUser.GoogleId);

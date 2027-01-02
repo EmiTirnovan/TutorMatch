@@ -8,6 +8,28 @@
 2. Deschide Postman și importă colecția din `/postman/TutorMatch.postman_collection.json` folosind butonul **Import**.
 3. Rulează cererile direct din **Run collection** sau individual (variabila `{{baseUrl}}` este deja preconfigurată la `http://localhost:5245`).
 
+### Cont de administrator inițial
+
+Rolul `Admin` nu se poate obține prin `POST /api/auth/register` (răspunde `400 Auth.InvalidRole`). Contul inițial se creează automat la pornirea API-ului, din configurare. Nu există parole în repository.
+
+| Cheie | Descriere |
+|---|---|
+| `AdminSeed:Email` | Emailul adminului |
+| `AdminSeed:Password` | Parola (minim 12 caractere) |
+| `AdminSeed:FullName` | Numele afișat |
+
+**Local (recomandat):** fiecare dezvoltator își setează propriile valori cu user-secrets, care nu intră în git:
+
+```bash
+dotnet user-secrets set "AdminSeed:Email" "admin@tutormatch.local" --project TutorMatch/src/TutorMatch.Api
+dotnet user-secrets set "AdminSeed:Password" "<parola-de-minim-12-caractere>" --project TutorMatch/src/TutorMatch.Api
+dotnet user-secrets set "AdminSeed:FullName" "Platform Admin" --project TutorMatch/src/TutorMatch.Api
+```
+
+Alternativ, cu variabile de mediu: `AdminSeed__Email`, `AdminSeed__Password`, `AdminSeed__FullName`. În Azure se setează în *Application settings* (sau Key Vault).
+
+Reguli: seeding-ul este idempotent (un cont existent nu se modifică niciodată, nici parola, nici rolul); dacă lipsește o valoare sau parola e prea scurtă, seeding-ul este sărit cu un avertisment în log, iar aplicația pornește normal; parola nu apare în log-uri. Logarea se face pe ecranul obișnuit de login. Dacă pierzi parola, șterge userul din baza de date și repornește aplicația.
+
 ### Comenzi CLI pentru Build, Testare și Raport de Acoperire (DoD)
 
 Toate comenzile de mai jos se execută din rădăcina repository-ului:

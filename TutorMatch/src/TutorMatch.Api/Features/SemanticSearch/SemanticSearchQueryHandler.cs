@@ -89,6 +89,7 @@ public partial class SemanticSearchQueryHandler : IQueryHandler<SemanticSearchQu
         }
 
         var tutorEmbeddings = await _dbContext.TutorEmbeddings
+            .Where(e => !_dbContext.Users.Any(u => u.Id == e.TutorId && u.IsSuspended))
             .Include(e => e.Tutor)
                 .ThenInclude(t => t.TutorSubjects)
                     .ThenInclude(ts => ts.Subject)

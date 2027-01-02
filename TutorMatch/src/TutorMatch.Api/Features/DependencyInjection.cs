@@ -5,6 +5,13 @@ using Microsoft.Extensions.Options;
 using OpenAI;
 using TutorMatch.Api.Common.Cqrs;
 using TutorMatch.Api.Common.Results;
+using TutorMatch.Api.Features.Admin.Common;
+using TutorMatch.Api.Features.Admin.GetOverview;
+using TutorMatch.Api.Features.Admin.GetTutorReports;
+using TutorMatch.Api.Features.Admin.GetUsers;
+using TutorMatch.Api.Features.Admin.SuspendUser;
+using TutorMatch.Api.Features.Admin.UnsuspendUser;
+using TutorMatch.Api.Features.Admin.UpdateTutorReport;
 using TutorMatch.Api.Features.Analytics.GetStudentAnalytics;
 using TutorMatch.Api.Features.Analytics.GetTutorAnalytics;
 using TutorMatch.Api.Features.Auth;
@@ -116,6 +123,15 @@ public static class DependencyInjection
         // Analytics CQRS Handlers
         services.AddScoped<IQueryHandler<GetStudentAnalyticsQuery, Result<StudentAnalyticsResponse>>, GetStudentAnalyticsQueryHandler>();
         services.AddScoped<IQueryHandler<GetTutorAnalyticsQuery, Result<TutorAnalyticsResponse>>, GetTutorAnalyticsQueryHandler>();
+
+        // Admin CQRS Handlers
+        services.AddScoped<AccountSuspensionService>();
+        services.AddScoped<IQueryHandler<GetAdminOverviewQuery, Result<AdminOverviewResponse>>, GetAdminOverviewQueryHandler>();
+        services.AddScoped<IQueryHandler<GetAdminUsersQuery, Result<GetAdminUsersResponse>>, GetAdminUsersQueryHandler>();
+        services.AddScoped<ICommandHandler<SuspendUserCommand>, SuspendUserCommandHandler>();
+        services.AddScoped<ICommandHandler<UnsuspendUserCommand>, UnsuspendUserCommandHandler>();
+        services.AddScoped<IQueryHandler<GetAdminTutorReportsQuery, Result<GetAdminTutorReportsResponse>>, GetAdminTutorReportsQueryHandler>();
+        services.AddScoped<ICommandHandler<UpdateTutorReportCommand, Result<UpdateTutorReportResponse>>, UpdateTutorReportCommandHandler>();
         
         return services;
     }

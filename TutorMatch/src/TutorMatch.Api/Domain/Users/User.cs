@@ -9,6 +9,9 @@ public class User
     public string Role { get; private set; } = "Student";
     public string? GoogleId { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    public bool IsSuspended { get; private set; }
+    public string? SuspendedReason { get; private set; }
+    public DateTime? SuspendedAt { get; private set; }
 
     private User() { } // EF Core
 
@@ -54,6 +57,33 @@ public class User
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(googleId, nameof(googleId));
         GoogleId = googleId.Trim();
+    }
+
+    public void Suspend(string reason, DateTime now)
+    {
+        var sanitizedReason = InputSanitizer.ValidateAndSanitizeRequired(
+            reason, nameof(reason), InputSanitizer.MaxSuspensionReasonLength);
+
+        if (IsSuspended)
+        {
+            throw new InvalidOperationException("The account is already suspended.");
+        }
+
+        IsSuspended = true;
+        SuspendedReason = sanitizedReason;
+        SuspendedAt = now;
+    }
+
+    public void Unsuspend()
+    {
+        if (!IsSuspended)
+        {
+            throw new InvalidOperationException("The account is not suspended.");
+        }
+
+        IsSuspended = false;
+        SuspendedReason = null;
+        SuspendedAt = null;
     }
 
     public void UpdateProfile(string fullName)
